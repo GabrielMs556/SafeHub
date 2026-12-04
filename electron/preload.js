@@ -7,6 +7,9 @@ contextBridge.exposeInMainWorld('apexAPI', {
     getOverview: () => ipcRenderer.invoke('system:overview'),
     relaunchAdmin: () => ipcRenderer.invoke('system:relaunch-admin'),
     getHistory: () => ipcRenderer.invoke('history:get-all'),
+    getStorageInfo: () => ipcRenderer.invoke('history:get-storage-info'),
+    exportBackup: () => ipcRenderer.invoke('history:export-backup'),
+    importBackup: () => ipcRenderer.invoke('history:import-backup'),
     openGithubUrl: (url) => ipcRenderer.invoke('system:open-github-url', url),
   },
   hardware: {

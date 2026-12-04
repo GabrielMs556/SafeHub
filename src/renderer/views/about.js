@@ -5,6 +5,7 @@ export async function renderAbout(container, state) {
   const modeLabel = state.isOnline ? 'Modo Online (Internet Ativa)' : 'Modo Offline (100% Local)';
   const adminLabel = state.isAdmin ? 'Administrador (Acesso Completo)' : 'Usuário Padrão';
   const initialUpd = getLatestUpdaterStatus() || (await window.apexAPI.updater?.getInfo().catch(() => null));
+  const storageInfo = await window.apexAPI.system?.getStorageInfo().catch(() => null);
   const curVersion = initialUpd?.currentVersion || '1.0.1';
 
   container.innerHTML = `
@@ -64,6 +65,26 @@ export async function renderAbout(container, state) {
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" id="btn-open-feedback-modal" class="btn btn-success btn-sm">Enviar Feedback</button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <div class="queue-toolbar">
+        <div>
+          <div style="font-weight:700;font-size:14.5px;">
+            Backup &amp; Pasta das Configurações
+            <span class="badge ${storageInfo?.isPortableFolder ? 'badge-blue' : 'badge-gray'}" style="margin-left:6px;">
+              ${storageInfo?.isPortableFolder ? 'Salvo junto ao Pendrive/Portátil' : 'Salvo no Windows (AppData)'}
+            </span>
+          </div>
+          <div class="stat-sub" style="margin-top:3px;">
+            Perfis de instalação, apps adicionados e rotinas personalizadas ficam em: <code>${escapeHtml(storageInfo?.storageDir || 'AppData\\Roaming\\safehub')}</code>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btn-export-backup" class="btn btn-secondary btn-sm">Exportar Backup (.json)</button>
+          <button type="button" id="btn-import-backup" class="btn btn-primary btn-sm">Importar Backup (.json)</button>
         </div>
       </div>
     </div>
@@ -263,6 +284,24 @@ export async function renderAbout(container, state) {
   const btnOpenGh = document.getElementById('btn-about-open-gh');
 
   document.getElementById('btn-open-feedback-modal')?.addEventListener('click', openFeedbackModal);
+
+  document.getElementById('btn-export-backup')?.addEventListener('click', async () => {
+    try {
+      const res = await window.apexAPI.system.exportBackup();
+      if (!res?.canceled) showToast('Backup de perfis e rotinas exportado com sucesso!', 'success');
+    } catch (err) {
+      showToast(`Erro ao exportar backup: ${err.message}`, 'error');
+    }
+  });
+
+  document.getElementById('btn-import-backup')?.addEventListener('click', async () => {
+    try {
+      const res = await window.apexAPI.system.importBackup();
+      if (!res?.canceled) showToast('Backup importado! Perfis e rotinas atualizados.', 'success');
+    } catch (err) {
+      showToast(`Erro ao importar backup: ${err.message}`, 'error');
+    }
+  });
 
   btnOpenGh?.addEventListener('click', () => {
     window.apexAPI.updater?.openReleases();

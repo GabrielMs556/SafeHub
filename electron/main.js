@@ -71,10 +71,26 @@ function sendStream(channel, payload) {
   }
 }
 
+function resolveStorageDir() {
+  if (app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE) {
+    const portableDir = path.join(path.dirname(process.env.PORTABLE_EXECUTABLE_FILE), 'SafeHub-Dados');
+    try {
+      fs.mkdirSync(portableDir, { recursive: true });
+      const probe = path.join(portableDir, '.write-check');
+      fs.writeFileSync(probe, 'ok');
+      fs.unlinkSync(probe);
+      return portableDir;
+    } catch {
+      // Pasta do pendrive sem permissão de escrita: usa AppData local
+    }
+  }
+  return app.getPath('userData');
+}
+
 app.setAppUserModelId('com.safehub.app');
 
 app.whenReady().then(() => {
-  historyStore = new HistoryStore(app.getPath('userData'));
+  historyStore = new HistoryStore(resolveStorageDir());
   updaterService.initUpdater((status) => sendStream('updater:status', status));
   createWindow();
 
@@ -625,21 +641,56 @@ ipcMain.handle('system:open-github-url', async (_event, url) => {
   return false;
 });
 
+ipcMain.handle('history:get-storage-info', async () => {
+  const isPortable = Boolean(app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE);
+  return {
+    storageDir: historyStore.baseDir,
+    filePath: historyStore.filePath,
+    isPortable,
+    isPortableFolder: historyStore.baseDir !== app.getPath('userData'),
+  };
+});
+
+ipcMain.handle('history:export-backup', async () => {
+  const res = await dialog.showSaveDialog(mainWindow, {
+    title: 'Exportar Configurações e Perfis do SafeHub',
+    defaultPath: path.join(app.getPath('desktop') || app.getPath('documents'), 'SafeHub-Backup-Config.json'),
+    filters: [{ name: 'Backup SafeHub (JSON)', extensions: ['json'] }],
+  });
+  if (res.canceled || !res.filePath) return { canceled: true };
+  fs.writeFileSync(res.filePath, JSON.stringify(historyStore.exportBackupPayload(), null, 2), 'utf8');
+  return { canceled: false, filePath: res.filePath };
+});
+
+ipcMain.handle('history:import-backup', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Importar Configurações e Perfis do SafeHub',
+    properties: ['openFile'],
+    filters: [{ name: 'Backup SafeHub (JSON)', extensions: ['json'] }],
+  });
+  if (res.canceled || !res.filePaths?.[0]) return { canceled: true };
+  const raw = fs.readFileSync(res.filePaths[0], 'utf8');
+  const parsed = JSON.parse(raw);
+  const imported = historyStore.importBackupPayload(parsed);
+  await schedulerService.syncWindowsTasks(historyStore.baseDir, imported.scheduleConfig).catch(() => {});
+  return { canceled: false, filePath: res.filePaths[0], imported };
+});
+
 // ==================== IPC: Scheduled Maintenance ====================
 ipcMain.handle('scheduler:get-state', async () => {
-  const userDataDir = app.getPath('userData');
+  const storageDir = historyStore.baseDir;
   const config = historyStore.getScheduleConfig();
-  const tasks = await schedulerService.getTasksStatus();
-  const logs = schedulerService.getCombinedLogs(userDataDir, historyStore);
-  const due = schedulerService.getDueRoutines(userDataDir, historyStore);
+  const tasks = await schedulerService.getTasksStatus(config);
+  const logs = schedulerService.getCombinedLogs(storageDir, historyStore);
+  const due = schedulerService.getDueRoutines(storageDir, historyStore);
   return { config, tasks, logs, due };
 });
 
 ipcMain.handle('scheduler:save-config', async (_event, cfg) => {
-  const userDataDir = app.getPath('userData');
+  const storageDir = historyStore.baseDir;
   const saved = historyStore.saveScheduleConfig(cfg);
-  const syncRes = await schedulerService.syncWindowsTasks(userDataDir, saved);
-  const logs = schedulerService.getCombinedLogs(userDataDir, historyStore);
+  const syncRes = await schedulerService.syncWindowsTasks(storageDir, saved);
+  const logs = schedulerService.getCombinedLogs(storageDir, historyStore);
   return { ...syncRes, config: saved, logs };
 });
 

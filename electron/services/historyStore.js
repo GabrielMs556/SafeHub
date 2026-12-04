@@ -3,6 +3,7 @@ const path = require('path');
 
 class HistoryStore {
   constructor(baseDir) {
+    this.baseDir = baseDir;
     this.filePath = path.join(baseDir, 'safehub-history.json');
     this.legacyPath = path.join(baseDir, 'apexcare-history.json');
     this.data = this._load();
@@ -38,6 +39,7 @@ class HistoryStore {
           healthSnapshot: true,
           lastRunAt: null,
         },
+        customRoutines: [],
       },
       scheduleLogs: [],
       preferences: {
@@ -155,6 +157,7 @@ class HistoryStore {
       runOnAppOpen: cur.runOnAppOpen !== undefined ? Boolean(cur.runOnAppOpen) : def.runOnAppOpen,
       onLogon: { ...def.onLogon, ...(cur.onLogon || {}) },
       weekly: { ...def.weekly, ...(cur.weekly || {}) },
+      customRoutines: Array.isArray(cur.customRoutines) ? cur.customRoutines : [],
     };
   }
 
@@ -164,9 +167,35 @@ class HistoryStore {
       runOnAppOpen: cfg?.runOnAppOpen !== undefined ? Boolean(cfg.runOnAppOpen) : def.runOnAppOpen,
       onLogon: { ...def.onLogon, ...(cfg?.onLogon || {}) },
       weekly: { ...def.weekly, ...(cfg?.weekly || {}) },
+      customRoutines: Array.isArray(cfg?.customRoutines) ? cfg.customRoutines : [],
     };
     this._save();
     return this.data.scheduleConfig;
+  }
+
+  exportBackupPayload() {
+    return {
+      app: 'SafeHub',
+      exportedAt: new Date().toISOString(),
+      installerConfig: this.getInstallerConfig(),
+      scheduleConfig: this.getScheduleConfig(),
+    };
+  }
+
+  importBackupPayload(payload) {
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Arquivo de backup inválido.');
+    }
+    if (payload.installerConfig) {
+      this.saveInstallerConfig(payload.installerConfig);
+    }
+    if (payload.scheduleConfig) {
+      this.saveScheduleConfig(payload.scheduleConfig);
+    }
+    return {
+      installerConfig: this.getInstallerConfig(),
+      scheduleConfig: this.getScheduleConfig(),
+    };
   }
 
   addScheduleLog(entry) {

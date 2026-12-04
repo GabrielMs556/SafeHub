@@ -73,8 +73,8 @@ Antes de aplicar alterações, o SafeHub oferece opções de backup dos drivers 
 ### Manutenção programada
 
 - **Ao ligar o PC.** Programe uma rotina leve de limpeza de arquivos temporários, checagem rápida do sistema (`DISM /CheckHealth`) e verificação rápida do Microsoft Defender sempre que entrar no Windows.
-- **Verificação periódica (7 dias).** Configure limpezas completas, verificação profunda de arquivos corrompidos (`DISM` + `sfc /scannow`), varredura completa do Defender e snapshot automático de saúde no intervalo desejado (3, 7, 15 ou 30 dias).
-- **Agendador do Windows.** As rotinas podem ser sincronizadas com o Agendador de Tarefas do Windows para rodar em segundo plano ou executadas sob demanda dentro do SafeHub.
+- **Verificação periódica (7 dias).** Configure limpezas completas, verificação profunda de arquivos corrompidos (`DISM` + `sfc /scannow`), varredura completa do Defender e snapshot automático de saúde no intervalo desejado.
+- **Rotinas personalizadas.** Crie suas próprias rotinas escolhendo exatamente os dias da semana (ex.: segunda, quarta e sexta), o intervalo em dias (ex.: a cada 4 dias), o horário e quais automações rodar pelo Agendador de Tarefas do Windows.
 
 ### Instalação em lote e pós-formatação
 
@@ -89,7 +89,7 @@ O instalador em lote compara o catálogo com o Registro do Windows, o StartApps,
 ### Atualizações e privacidade
 
 - **Atualização do SafeHub.** No Modo Online, o aplicativo consulta as versões publicadas no GitHub Releases por meio do `electron-updater`. Na edição instalada, o download ocorre em segundo plano. Ao selecionar **Atualizar Agora**, o SafeHub reinicia e aplica a nova versão.
-- **Armazenamento local.** Os perfis, o catálogo e o histórico permanecem no computador. O histórico de saúde é registrado em `safehub-history.json`. O aplicativo não coleta telemetria de uso.
+- **Armazenamento local e portátil.** Na edição instalada (*Setup*), perfis, catálogo, rotinas e histórico ficam salvos no Windows (`AppData\Roaming\safehub`). Na edição portátil (*Pendrive*), o SafeHub cria automaticamente a pasta `SafeHub-Dados` ao lado do `.exe` para levar suas configurações com você, além de oferecer exportação/importação manual de backup em `.json`. Sem coleta de telemetria.
 - **Interface.** O SafeHub conta com abertura animada em 3D e barra de janela integrada. A seção **Sobre o SafeHub** reúne informações técnicas, a política de privacidade e envio direto de **bugs ou sugestões** para as Issues do GitHub.
 
 ## Download e instalação
