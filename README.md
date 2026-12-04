@@ -20,7 +20,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><img src="./artes/btn-setup.svg" alt="Baixar Instalador (Setup .exe)" height="60" /></a>&nbsp;&nbsp;<a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><img src="./artes/btn-portable.svg" alt="Baixar Portátil (Pendrive .exe)" height="60" /></a>
+  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest/download/SafeHub-Setup.exe"><img src="./artes/btn-setup.svg" alt="Baixar Instalador (Setup .exe)" height="60" /></a>&nbsp;&nbsp;<a href="https://github.com/GabrielMs556/SafeHub/releases/latest/download/SafeHub-Portable.exe"><img src="./artes/btn-portable.svg" alt="Baixar Portátil (Pendrive .exe)" height="60" /></a>
 </p>
 
 ![SafeHub Visão Geral](./docs/screenshot.png)
