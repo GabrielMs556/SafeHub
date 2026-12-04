@@ -53,6 +53,12 @@ contextBridge.exposeInMainWorld('apexAPI', {
     toggleMaximize: () => ipcRenderer.invoke('window:toggle-maximize'),
     close: () => ipcRenderer.invoke('window:close'),
     isMaximized: () => ipcRenderer.invoke('window:is-maximized'),
+    isShown: () => ipcRenderer.invoke('window:is-shown'),
+    onShown: (cb) => {
+      const handler = (_e, shown) => cb(shown);
+      ipcRenderer.on('window:ready-shown', handler);
+      return () => ipcRenderer.removeListener('window:ready-shown', handler);
+    },
     onMaximizedChange: (cb) => {
       const handler = (_e, isMax) => cb(isMax);
       ipcRenderer.on('window:maximized', handler);

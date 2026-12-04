@@ -154,7 +154,7 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
   btn.addEventListener('click', () => navigate(btn.dataset.view));
 });
 
-// Preload network, admin, overview & PC hardware during the 3.5s cinema intro
+// Preload lightweight network & admin check immediately
 const preloadedProbePromise = Promise.all([
   window.apexAPI.system.checkConnectivity(),
   window.apexAPI.system.isAdmin(),
@@ -168,33 +168,71 @@ preloadedProbePromise
   })
   .catch(() => {});
 
-state.overviewPromise = window.apexAPI.system
-  .getOverview()
-  .then((ov) => {
-    state.overview = ov;
-    return ov;
-  })
-  .catch(() => null);
-
-state.hardwarePromise = window.apexAPI.hardware
-  .scanAll()
-  .then((inv) => {
-    state.hardwareInventory = inv;
-    return inv;
-  })
-  .catch(() => null);
+function startHeavyPreloads() {
+  if (!state.overviewPromise) {
+    state.overviewPromise = window.apexAPI.system
+      .getOverview()
+      .then((ov) => {
+        state.overview = ov;
+        return ov;
+      })
+      .catch(() => null);
+  }
+  if (!state.hardwarePromise) {
+    state.hardwarePromise = window.apexAPI.hardware
+      .scanAll()
+      .then((inv) => {
+        state.hardwareInventory = inv;
+        return inv;
+      })
+      .catch(() => null);
+  }
+}
 
 const introOverlay = document.getElementById('intro-overlay');
+const introFrame = document.getElementById('intro-frame');
+
 if (introOverlay) {
-  setTimeout(() => {
-    introOverlay.classList.add('darken');
-  }, 3500);
-  setTimeout(() => {
-    introOverlay.classList.add('fade-out');
-  }, 4000);
-  setTimeout(() => {
-    introOverlay.remove();
-  }, 4500);
+  let introStarted = false;
+  let timersStarted = false;
+
+  const beginIntroSequence = () => {
+    if (timersStarted) return;
+    timersStarted = true;
+    setTimeout(() => startHeavyPreloads(), 1400);
+    setTimeout(() => introOverlay.classList.add('darken'), 3500);
+    setTimeout(() => introOverlay.classList.add('fade-out'), 4000);
+    setTimeout(() => introOverlay.remove(), 4500);
+  };
+
+  const launchIntroWhenVisible = () => {
+    if (introStarted) return;
+    introStarted = true;
+    if (introFrame) {
+      introFrame.addEventListener('load', beginIntroSequence, { once: true });
+      introFrame.src = '../artes/SafeHub-Intro-Cinema.html';
+      setTimeout(beginIntroSequence, 600);
+    } else {
+      beginIntroSequence();
+    }
+  };
+
+  const unsubShown = window.apexAPI.windowControls?.onShown?.(() => {
+    unsubShown?.();
+    launchIntroWhenVisible();
+  });
+
+  window.apexAPI.windowControls?.isShown?.().then((shown) => {
+    if (shown) {
+      unsubShown?.();
+      launchIntroWhenVisible();
+    }
+  }).catch(() => {});
+
+  // Fallback de segurança caso o evento já tenha ocorrido
+  setTimeout(launchIntroWhenVisible, 1500);
+} else {
+  startHeavyPreloads();
 }
 
 initUpdaterUI();
@@ -202,6 +240,7 @@ initUpdaterUI();
 initStartupGate({
   preloadedProbePromise,
   onSelectMode: async ({ isOnline, detectedInternet }) => {
+    startHeavyPreloads();
     state.isOnline = isOnline;
     state.detectedInternet = detectedInternet;
     updateModePill();

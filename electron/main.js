@@ -17,6 +17,7 @@ const updaterService = require('./services/updaterService');
 let mainWindow = null;
 let historyStore = null;
 let activeStreamCancel = null;
+let windowShown = false;
 
 function createWindow() {
   const icoPath = path.join(__dirname, '..', 'artes', 'icone_app.ico');
@@ -54,8 +55,10 @@ function createWindow() {
   mainWindow.on('unmaximize', () => sendStream('window:maximized', false));
 
   mainWindow.once('ready-to-show', () => {
+    windowShown = true;
     mainWindow.maximize();
     mainWindow.show();
+    sendStream('window:ready-shown', true);
   });
 
   mainWindow.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
@@ -98,9 +101,13 @@ ipcMain.handle('system:overview', async () => {
 
 ipcMain.handle('system:relaunch-admin', async () => {
   await systemInfo.relaunchElevated(app.getAppPath(), app.isPackaged, process.execPath);
-  app.quit();
+  setTimeout(() => {
+    app.exit(0);
+  }, 120);
   return true;
 });
+
+ipcMain.handle('window:is-shown', () => windowShown);
 
 ipcMain.handle('history:get-all', async () => {
   return historyStore.getAll();

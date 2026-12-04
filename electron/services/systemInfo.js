@@ -328,12 +328,22 @@ async function getSystemOverview() {
 }
 
 async function relaunchElevated(appPath, isPackaged, execPath) {
-  const escapedExec = execPath.replace(/'/g, "''");
+  const path = require('path');
+  const targetExe = (isPackaged && process.env.PORTABLE_EXECUTABLE_FILE)
+    ? process.env.PORTABLE_EXECUTABLE_FILE
+    : execPath;
+  const workDir = isPackaged ? path.dirname(targetExe) : appPath;
+  const escapedExec = targetExe.replace(/'/g, "''");
+  const escapedDir = workDir.replace(/'/g, "''");
   const escapedApp = appPath.replace(/'/g, "''").replace(/"/g, '\\"');
   const script = isPackaged
-    ? `Start-Process -FilePath '${escapedExec}' -Verb RunAs`
-    : `Start-Process -FilePath '${escapedExec}' -ArgumentList '"${escapedApp}"' -WorkingDirectory '${escapedApp}' -Verb RunAs`;
-  await runPs(script, { timeoutMs: 15000 });
+    ? `Start-Process -FilePath '${escapedExec}' -WorkingDirectory '${escapedDir}' -Verb RunAs`
+    : `Start-Process -FilePath '${escapedExec}' -ArgumentList '"${escapedApp}"' -WorkingDirectory '${escapedDir}' -Verb RunAs`;
+  const res = await runPs(script, { timeoutMs: 30000 });
+  if (res.code !== 0) {
+    throw new Error(res.stderr || 'Elevação cancelada ou recusada no UAC.');
+  }
+  return true;
 }
 
 module.exports = {
