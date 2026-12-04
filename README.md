@@ -1,77 +1,121 @@
-<p align="center">
-  <img src="artes/icone_app.png" alt="SafeHub Logo" width="96" />
-</p>
+<div align="center">
+  <img src="artes/icone_app.png" alt="SafeHub Logo" width="110" />
+  <h1>SafeHub</h1>
+  <p><strong>Suite Completa de Manutenção, Diagnóstico, Otimização e Pós-Formatação para Windows</strong></p>
 
-<h1 align="center">SafeHub — Suite Completa de Manutenção Windows</h1>
+  <p>
+    <a href="https://github.com/GabrielMs556/SafeHub/releases/latest">
+      <img src="https://img.shields.io/github/v/release/GabrielMs556/SafeHub?label=Vers%C3%A3o&style=for-the-badge&color=0ea5e9" alt="Versão" />
+    </a>
+    <a href="https://github.com/GabrielMs556/SafeHub/releases">
+      <img src="https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total?label=Downloads&style=for-the-badge&color=10b981" alt="Downloads" />
+    </a>
+    <img src="https://img.shields.io/badge/Windows-10%20%2F%2011%20(x64)-0078D6?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10/11 x64" />
+    <img src="https://img.shields.io/badge/Electron-35-47848F?style=for-the-badge&logo=electron&logoColor=white" alt="Electron" />
+    <img src="https://img.shields.io/badge/Licen%C3%A7a-MIT-64748b?style=for-the-badge" alt="Licença MIT" />
+  </p>
 
-<p align="center">
-  Diagnóstico de hardware, limpeza profunda, reparo do sistema, drivers Online/Offline, controle de apps e serviços, e instalador em lote pós-formatação em um único aplicativo 100% local e transparente.
-</p>
+  <p>
+    <a href="https://github.com/GabrielMs556/SafeHub/releases/latest">
+      <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Baixar%20Instalador%20(Setup%20.exe)-10b981?style=for-the-badge" alt="Baixar Setup .exe" />
+    </a>
+    &nbsp;
+    <a href="https://github.com/GabrielMs556/SafeHub/releases/latest">
+      <img src="https://img.shields.io/badge/%F0%9F%92%BE%20Baixar%20Vers%C3%A3o%20Port%C3%A1til%20(Pendrive%20.exe)-38bdf8?style=for-the-badge" alt="Baixar Portable .exe" />
+    </a>
+  </p>
 
-<p align="center">
-  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><strong>Baixar Última Versão (.exe)</strong></a> •
-  <a href="#funcionalidades">Funcionalidades</a> •
-  <a href="#modo-online-vs-offline">Modo Online e Offline</a> •
-  <a href="#como-compilar-a-partir-do-c%C3%B3digo">Como Compilar</a>
-</p>
+  <p>
+    <a href="#download-e-instala%C3%A7%C3%A3o">Download</a> •
+    <a href="#funcionalidades">Funcionalidades</a> •
+    <a href="#modo-online-vs-offline">Online vs Offline</a> •
+    <a href="#privacidade-e-seguran%C3%A7a">Privacidade</a> •
+    <a href="#como-compilar-a-partir-do-c%C3%B3digo">Compilar</a>
+  </p>
+</div>
+
+---
+
+## Sobre o Projeto
+
+O **SafeHub** reúne em um único aplicativo desktop para Windows tudo o que você precisa para **limpar, diagnosticar, otimizar, atualizar e preparar computadores após formatação** — de forma **100% local, transparente e sem telemetria**.
+
+Ele foi pensado tanto para **técnicos de informática** (incluindo versão portátil para pendrive em PCs sem internet) quanto para **usuários comuns** que querem manter o computador rápido e saudável sem instalar dezenas de programas separados.
 
 ---
 
 ## Download e Instalação
 
-Acesse a página de [**Releases do GitHub**](https://github.com/GabrielMs556/SafeHub/releases/latest) e escolha a opção ideal para você:
+Acesse a página de [**Releases do GitHub**](https://github.com/GabrielMs556/SafeHub/releases/latest) e escolha a edição ideal para o seu uso:
 
-| Arquivo | Para que serve | Auto-Atualização |
+| Edição | Indicado para | Auto-Atualização |
 | :--- | :--- | :--- |
-| **`SafeHub-Setup-1.0.0.exe`** | Instalador padrão para Windows 10 / 11 (x64). Cria atalho na Área de Trabalho e Menu Iniciar. | **Sim (100% automática)** — avisa ao abrir, baixa, reinicia e atualiza sozinho. |
-| **`SafeHub-Portable-1.0.0.exe`** | Executável direto sem instalação. Ideal para levar no **pendrive** e usar em PCs de clientes. | Avisa quando há versão nova e abre a página da Release para baixar. |
+| **`SafeHub-Setup-1.0.0.exe`** | Instalação padrão no Windows 10/11 (cria atalhos no Menu Iniciar e Área de Trabalho). | **Sim (100% automática)** — avisa quando há nova versão, baixa, reinicia e instala sozinho. |
+| **`SafeHub-Portable-1.0.0.exe`** | Uso direto sem instalar (ótimo para levar em **pendrive** e rodar em outros PCs). | Avisa quando há atualização disponível e abre a página da Release para download. |
 
-> **Dica de uso:** Para liberar ações avançadas do Windows (`sfc /scannow`, `DISM`, limpeza de cache do Windows Update, alteração de serviços e Ponto de Restauração), clique em **Usuário Padrão (Elevar)** no canto superior direito do SafeHub para reiniciar como **Administrador**.
+> [!TIP]
+> Para liberar ações administrativas do Windows (`sfc /scannow`, `DISM`, limpeza de cache do Windows Update, controle de serviços e Pontos de Restauração), clique em **Usuário Padrão (Elevar)** no topo direito do aplicativo para reiniciar como **Administrador**.
 
 ---
 
 ## Funcionalidades
 
-### 1. Visão Geral & Diagnóstico Inicial
-- Detecção automática de conexão no início, permitindo escolher entre **Modo Online** e **Modo Offline**.
-- Monitoramento rápido de RAM, disco, tempo de atividade, proteção do Microsoft Defender e histórico recente.
-
-### 2. Limpeza, Reparo & Segurança
-- **Limpeza segura:** arquivos temporários do usuário e do Windows, Prefetch, cache do Windows Update, relatórios de erro/BSOD, cache de miniaturas e shaders (DirectX/NVIDIA/AMD), caches de navegadores (preservando senhas e favoritos), caches de apps (Discord, Steam, Epic, Spotify, VS Code) e Lixeira.
-- **Reparo do Sistema:** execução ao vivo de `DISM /CheckHealth`, `DISM /ScanHealth`, `DISM /RestoreHealth`, `sfc /scannow`, `chkdsk` (somente leitura) e `ipconfig /flushdns`.
-- **Segurança Local:** varredura via Microsoft Defender (`MpCmdRun.exe` — Rápida, Completa ou Pasta Específica) e auditoria de persistência (`hosts` e inicialização).
-
-### 3. Hardware, Saúde, Histórico & Overclock
-- Inventário detalhado de CPU, Placa-Mãe/BIOS, pentes individuais de RAM e slots, GPUs (com leitura de VRAM acima de 4 GB), discos SSD/NVMe/HDD com status SMART, rede, áudio, monitores e bateria, com exportação em `.json`.
-- Acompanhamento histórico de temperatura, uso e saúde dos componentes salvo localmente (`safehub-history.json`), além de detecção de perfil XMP/overclock.
-
-### 4. Drivers (Online & Offline)
-- Diagnóstico dos drivers instalados no Windows.
-- **Modo Online:** busca de atualizações oficiais pendentes pelo **Windows Update Agent** + atalhos diretos para os sites oficiais das marcas detectadas no PC, com sugestão prévia de **Ponto de Restauração**.
-- **Modo Offline:** instalação em lote de pacotes de drivers `.inf` e `.exe` guardados em pasta local/pendrive via `PnPUtil` + função de backup de drivers.
-
-### 5. Apps, Processos, Serviços & Restauração
-- Listagem unificada de aplicativos Win32 e Loja/UWP com classificação clara de segurança (*Pode Remover*, *Atenção*, *Crítico*), frequência de uso e opção de remoção forçada.
-- Controle agrupado de processos abertos (evitando duplicatas confusas de navegadores/apps), gerenciamento de serviços do Windows por filtro de risco e criação/abertura de **Pontos de Restauração**.
-
-### 6. Instalador em Lote de Aplicativos (Online & Offline)
-- **Detecção automática de apps já instalados** via Registro do Windows, StartApps, Store/Appx e Winget.
-- **Perfis personalizáveis:** traz o **Kit Pós-Formatação** pronto (`Google Chrome`, `WinRAR`, `Visual C++ 2015-2022 x64/x86`, `.NET Desktop Runtime 8` e `Adobe Acrobat Reader`) e permite criar, editar e excluir seus próprios perfis personalizados, além de adicionar ou remover apps do catálogo.
-- **Analisador de Pasta / Pendrive Offline:** selecione uma pasta ou pendrive com arquivos `.exe` e `.msi`; o SafeHub analisa subpastas e metadados dos instaladores, identifica automaticamente quais apps do seu Kit/Perfis existem na pasta e instala tudo em fila.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🧹 Limpeza, Reparo &amp; Segurança</h3>
+      <ul>
+        <li>Limpeza segura de temporários do Windows/usuário, Prefetch, cache do Windows Update, relatórios de erro/BSOD, miniaturas e shaders (DirectX/NVIDIA/AMD).</li>
+        <li>Limpeza de caches de navegadores (preservando senhas e favoritos) e apps (Discord, Steam, Epic, Spotify, VS Code).</li>
+        <li>Reparo ao vivo com <code>DISM</code>, <code>sfc /scannow</code>, <code>chkdsk</code> (somente leitura) e <code>ipconfig /flushdns</code>.</li>
+        <li>Varredura com Microsoft Defender (Rápida, Completa ou Pasta) + auditoria local de persistência.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🖥️ Hardware, Saúde &amp; Overclock</h3>
+      <ul>
+        <li>Inventário completo de CPU, Placa-Mãe/BIOS, pentes individuais de RAM e slots, GPUs (com leitura de VRAM acima de 4 GB), SSD/NVMe/HDD, rede, áudio, monitores e bateria.</li>
+        <li>Monitoramento de saúde, temperaturas, status SMART de discos e detecção de XMP/Overclock.</li>
+        <li>Histórico persistente salvo localmente no PC e exportação do relatório completo em <code>.json</code>.</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🧩 Drivers (Online &amp; Offline)</h3>
+      <ul>
+        <li>Diagnóstico dos drivers instalados atualmente no computador.</li>
+        <li><strong>Online:</strong> busca atualizações oficiais pendentes via Windows Update + atalhos diretos para os sites oficiais das marcas detectadas no PC.</li>
+        <li><strong>Offline:</strong> instala pacotes <code>.inf</code> e <code>.exe</code> em lote a partir de uma pasta local/pendrive via <code>PnPUtil</code>, com opção de backup e sugestão de Ponto de Restauração.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>📦 Apps, Processos &amp; Instalador em Lote</h3>
+      <ul>
+        <li>Desinstalador unificado (Win32 + Loja/UWP + Winget) com classificação clara de segurança e remoção forçada.</li>
+        <li>Controle agrupado de processos abertos, serviços do Windows com filtro de risco e criação de Pontos de Restauração.</li>
+        <li><strong>Instalador em Lote:</strong> detecção automática de apps já instalados, <strong>Kit Pós-Formatação</strong> pronto, criação/edição/exclusão de <strong>Perfis Personalizados</strong>, adição/remoção livre no catálogo e <strong>Analisador de Pasta/Pendrive Offline</strong> que reconhece seus instaladores <code>.exe</code>/<code>.msi</code> automaticamente.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## Modo Online vs Offline
 
-- **Modo Online:** libera busca de drivers no Windows Update, atualização de definições do Defender, `DISM /RestoreHealth` online, catálogo **Winget** e verificação automática de novas versões do próprio SafeHub.
-- **Modo Offline:** pensado para manutenção em bancada ou computadores sem rede. Todas as ferramentas locais continuam ativas, e tanto **Drivers** quanto o **Instalador em Lote** analisam pastas locais / pendrives automaticamente.
+Ao abrir o SafeHub, o app verifica a conexão automaticamente e permite escolher entre dois modos (que podem ser alternados a qualquer momento pelo topo da janela):
+
+- **Modo Online:** habilita busca de drivers no Windows Update, atualização de definições do Defender, `DISM /RestoreHealth` online, catálogo **Winget** e verificação automática de atualizações do próprio SafeHub.
+- **Modo Offline:** opera 100% localmente sem depender de internet, mantendo limpeza, reparos locais, diagnóstico de hardware, gestão de apps/processos e instalação em lote de drivers e programas guardados em pasta local ou pendrive.
 
 ---
 
-## Privacidade & Segurança
+## Privacidade e Segurança
 
-- **Zero Telemetria:** o SafeHub não envia dados do seu computador, lista de programas ou histórico para servidores externos.
-- **100% Transparente:** as operações rodam localmente com ferramentas nativas do Windows e exibem o log em tempo real na tela.
+- **Zero Telemetria:** nenhum dado de hardware, lista de aplicativos, arquivos ou histórico sai do seu computador. Tudo é armazenado localmente em `safehub-history.json`.
+- **Execução Transparente:** o SafeHub utiliza comandos e utilitários nativos do Windows (`DISM`, `SFC`, `PnPUtil`, `Winget`, `WMI/CIM`, `MpCmdRun`) com logs exibidos ao vivo na tela.
+- **Atenção e Reversão:** ações sensíveis contam com avisos claros e incentivo à criação de **Pontos de Restauração** antes de alterações de sistema ou drivers.
 
 ---
 
@@ -87,22 +131,25 @@ cd SafeHub
 # 2. Instalar dependências
 npm install
 
-# 3. Rodar em modo desenvolvimento
+# 3. Executar em modo desenvolvimento
 npm start
 
-# 4. Gerar instalador Setup + Portable na pasta dist/
+# 4. Gerar instalador Setup + versão Portable na pasta dist/
 npm run build
 ```
 
+<details>
+<summary><strong>Fluxo de publicação de novas versões (Auto-Update)</strong></summary>
+
+1. Atualize o campo `"version"` em `package.json` (ex.: `1.0.0` → `1.0.1`).
+2. Rode `npm run build` para gerar os arquivos atualizados em `dist/`.
+3. Crie uma nova **Release** no GitHub com a tag da versão (ex.: `v1.0.1`) e anexe todos os arquivos gerados (`SafeHub-Setup-1.0.1.exe`, `SafeHub-Setup-1.0.1.exe.blockmap`, `SafeHub-Portable-1.0.1.exe` e `latest.yml`).
+4. Usuários com a versão `Setup` instalada receberão o aviso automaticamente ao abrir o app.
+
+</details>
+
 ---
 
-## Como Publicar uma Nova Atualização (Auto-Update)
-
-1. Atualize `"version"` no `package.json` (ex.: `1.0.0` → `1.0.1`).
-2. Rode `npm run build` para gerar os novos arquivos em `dist/` (`SafeHub-Setup-1.0.1.exe`, `SafeHub-Portable-1.0.1.exe`, `latest.yml` e `.blockmap`).
-3. Crie uma nova **Release** no GitHub com a tag correspondente (ex.: `v1.0.1`) e anexe **todos os arquivos gerados em `dist/`** (especialmente `SafeHub-Setup-1.0.1.exe`, `SafeHub-Setup-1.0.1.exe.blockmap`, `latest.yml` e `SafeHub-Portable-1.0.1.exe`).
-4. Todos os PCs com `SafeHub-Setup` instalado receberão o aviso automático ao abrir e atualizarão sozinhos ao clicar em **Atualizar Agora**!
-
----
-
-Desenvolvido por **Gabriel Medeiros** • Licença **MIT**
+<div align="center">
+  Desenvolvido por <strong>Gabriel Medeiros</strong> • Licença <strong>MIT</strong>
+</div>
