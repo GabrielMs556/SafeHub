@@ -99,10 +99,27 @@ O instalador em lote compara o catálogo com o Registro do Windows, o StartApps,
 
 O SafeHub está disponível para **Windows 10 e Windows 11 de 64 bits**. Abra a release mais recente e escolha um dos executáveis na seção **Assets**. [Baixar o SafeHub](https://github.com/GabrielMs556/SafeHub/releases/latest)
 
-| Edição | Arquivo | Quando usar |
-| --- | --- | --- |
-| **Instalador** | `SafeHub-Setup.exe` | Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo. |
-| **Portátil** | `SafeHub-Portable.exe` | Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores. |
+<table>
+  <thead>
+    <tr>
+      <th align="left" width="120">Edição</th>
+      <th align="left" width="230">Arquivo</th>
+      <th align="left">Quando usar</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Instalador</strong></td>
+      <td><code>SafeHub-Setup.exe</code></td>
+      <td>Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo.</td>
+    </tr>
+    <tr>
+      <td><strong>Portátil</strong></td>
+      <td><code>SafeHub-Portable.exe</code></td>
+      <td>Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores.</td>
+    </tr>
+  </tbody>
+</table>
 
 ## Feedback e bugs
 
