@@ -67,8 +67,8 @@ export async function renderScheduler(container, state) {
               <div class="card-title" style="margin-bottom:4px;">1. Rotina ao Ligar o PC (Login)</div>
               <div class="stat-sub">Limpeza rápida + checagem leve automática quando você liga o computador.</div>
             </div>
-            <span class="badge ${tasks.logon?.registered ? 'badge-green' : 'badge-gray'}">
-              ${tasks.logon?.registered ? 'Ativa no Agendador Windows' : 'Não agendada no Windows'}
+            <span class="badge ${tasks.logon?.registered ? 'badge-green' : 'badge-gray'}" style="white-space:nowrap;flex-shrink:0;" title="Status no Agendador de Tarefas do Windows">
+              ${tasks.logon?.registered ? 'Ativa no Windows' : 'Não agendada'}
             </span>
           </div>
 
@@ -106,8 +106,8 @@ export async function renderScheduler(container, state) {
               <div class="card-title" style="margin-bottom:4px;">2. Verificação Completa Periódica</div>
               <div class="stat-sub">Limpeza profunda, reparo de arquivos corrompidos e varredura completa.</div>
             </div>
-            <span class="badge ${tasks.weekly?.registered ? 'badge-green' : 'badge-gray'}">
-              ${tasks.weekly?.registered ? 'Ativa no Agendador Windows' : 'Não agendada no Windows'}
+            <span class="badge ${tasks.weekly?.registered ? 'badge-green' : 'badge-gray'}" style="white-space:nowrap;flex-shrink:0;" title="Status no Agendador de Tarefas do Windows">
+              ${tasks.weekly?.registered ? 'Ativa no Windows' : 'Não agendada'}
             </span>
           </div>
 

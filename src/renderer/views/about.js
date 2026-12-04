@@ -6,20 +6,12 @@ export async function renderAbout(container, state) {
   const adminLabel = state.isAdmin ? 'Administrador (Acesso Completo)' : 'Usuário Padrão';
   const initialUpd = getLatestUpdaterStatus() || (await window.apexAPI.updater?.getInfo().catch(() => null));
   const curVersion = initialUpd?.currentVersion || '1.0.1';
-  const editionName = initialUpd?.isPortable
-    ? 'SafeHub Portable (Executável direto / Pendrive)'
-    : initialUpd?.isPackaged
-      ? 'SafeHub Setup (Instalador .exe)'
-      : 'Código-fonte (npm start)';
-  const osSummary = state.overview?.osCaption
-    ? `${state.overview.osCaption} (Build ${state.overview.osBuild || '-'})`
-    : 'Windows x64';
 
   container.innerHTML = `
     <div class="page-header">
       <div>
         <h2>Sobre o SafeHub</h2>
-        <p>Informações do projeto, atualizações automáticas, feedback de bugs e políticas de privacidade.</p>
+        <p>Informações do projeto, atualizações automáticas, feedback e políticas de privacidade.</p>
       </div>
     </div>
 
@@ -47,59 +39,33 @@ export async function renderAbout(container, state) {
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:16px;">
-      <div class="queue-toolbar">
-        <div>
-          <div style="font-weight:700;font-size:14.5px;">Atualizações Automáticas &amp; Repositório GitHub</div>
-          <div class="stat-sub" id="about-upd-status">
-            ${escapeHtml(initialUpd?.message || `Versão atual: v${curVersion}. Quando houver internet, o SafeHub verifica automaticamente novas versões no GitHub.`)}
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div class="card">
+        <div class="queue-toolbar">
+          <div>
+            <div style="font-weight:700;font-size:14.5px;">Atualizações Automáticas &amp; GitHub</div>
+            <div class="stat-sub" id="about-upd-status">
+              ${escapeHtml(initialUpd?.message || `Versão atual: v${curVersion}. No Modo Online, o SafeHub verifica novas versões automaticamente.`)}
+            </div>
           </div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" id="btn-about-open-gh" class="btn btn-secondary btn-sm">Abrir GitHub / Releases</button>
-          <button type="button" id="btn-about-check-upd" class="btn btn-primary btn-sm" ${state.isOnline ? '' : 'disabled'}>Verificar Atualizações</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="margin-bottom:16px;">
-      <div class="queue-toolbar" style="margin-bottom:10px;">
-        <div>
-          <div style="font-weight:700;font-size:14.5px;">Reportar Bug ou Sugerir Melhoria</div>
-          <div class="stat-sub">Ajude a melhorar o SafeHub enviando relatos de erros ou ideias direto para as Issues do GitHub.</div>
-        </div>
-      </div>
-      <form id="form-about-feedback" style="display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <select id="fb-type" style="padding:8px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:12.5px;">
-            <option value="bug">Reportar Bug / Erro</option>
-            <option value="feature">Sugerir Melhoria / Novo Recurso</option>
-          </select>
-          <select id="fb-module" style="padding:8px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:12.5px;">
-            <option value="Geral / Abertura">Aba: Geral / Abertura</option>
-            <option value="Visão Geral">Aba: Visão Geral</option>
-            <option value="Limpeza, Reparo & Segurança">Aba: Limpeza, Reparo &amp; Segurança</option>
-            <option value="Manutenção Programada">Aba: Manutenção Programada</option>
-            <option value="Hardware & Saúde">Aba: Hardware &amp; Saúde</option>
-            <option value="Drivers Online/Offline">Aba: Drivers Online/Offline</option>
-            <option value="Apps, Desinstalador & Atualizações">Aba: Apps, Desinstalador &amp; Atualizações</option>
-            <option value="Processos & Restauração">Aba: Processos &amp; Restauração</option>
-            <option value="Instalador em Lote">Aba: Instalador em Lote</option>
-          </select>
-          <input id="fb-title" type="text" placeholder="Título curto (ex.: Erro ao atualizar driver de áudio)" style="flex:1;min-width:240px;padding:8px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:12.5px;" required />
-        </div>
-        <textarea id="fb-desc" rows="3" placeholder="Explique o que aconteceu ou descreva sua sugestão..." style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:12.5px;resize:vertical;font-family:inherit;" required></textarea>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <label style="display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-muted);cursor:pointer;">
-            <input type="checkbox" id="fb-include-sys" checked />
-            <span>Incluir info técnica (SafeHub v${escapeHtml(curVersion)}, ${escapeHtml(osSummary)} — sem dados pessoais)</span>
-          </label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btn-fb-copy" class="btn btn-secondary btn-sm">Copiar Relatório</button>
-            <button type="submit" id="btn-fb-send" class="btn btn-success btn-sm" ${state.isOnline ? '' : 'disabled'}>Enviar no GitHub (Abrir Issue)</button>
+            <button type="button" id="btn-about-open-gh" class="btn btn-secondary btn-sm">Releases</button>
+            <button type="button" id="btn-about-check-upd" class="btn btn-primary btn-sm" ${state.isOnline ? '' : 'disabled'}>Verificar Atualizações</button>
           </div>
         </div>
-      </form>
+      </div>
+
+      <div class="card">
+        <div class="queue-toolbar">
+          <div>
+            <div style="font-weight:700;font-size:14.5px;">Feedback, Bugs &amp; Sugestões</div>
+            <div class="stat-sub">Encontrou algum erro ou tem uma ideia de melhoria? Envie direto para o GitHub.</div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="btn-open-feedback-modal" class="btn btn-success btn-sm">Enviar Feedback</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="grid-2" style="margin-bottom:16px;">
@@ -172,67 +138,131 @@ export async function renderAbout(container, state) {
     </div>
   `;
 
+  function openFeedbackModal() {
+    document.getElementById('safehub-feedback-modal')?.remove();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'safehub-feedback-modal';
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal-window" style="max-width:560px;width:calc(100% - 32px);padding:22px;">
+        <div class="modal-header">
+          <div>
+            <h3>Enviar Feedback</h3>
+            <p class="stat-sub">Escolha o tipo, informe o título e escreva o assunto para abrir no GitHub.</p>
+          </div>
+          <button type="button" id="fb-modal-close" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+
+        <form id="form-modal-feedback" style="display:flex;flex-direction:column;gap:12px;margin-top:8px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:190px;">
+              <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Tipo</label>
+              <select id="fb-type" style="width:100%;padding:8px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:13px;">
+                <option value="bug">Reportar Bug / Erro</option>
+                <option value="feature">Sugestão de Melhoria</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:190px;">
+              <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Aba (opcional)</label>
+              <select id="fb-module" style="width:100%;padding:8px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:13px;">
+                <option value="">Não especificar</option>
+                <option value="Visão Geral">Visão Geral</option>
+                <option value="Limpeza, Reparo & Segurança">Limpeza, Reparo &amp; Segurança</option>
+                <option value="Hardware & Saúde">Hardware &amp; Saúde</option>
+                <option value="Drivers Online/Offline">Drivers Online/Offline</option>
+                <option value="Sistema, Usuários & Reset">Sistema, Usuários &amp; Reset</option>
+                <option value="Apps, Atualizações & Desinstalador">Apps, Atualizações &amp; Desinstalador</option>
+                <option value="Processos & Restauração">Processos &amp; Restauração</option>
+                <option value="Instalador em Lote">Instalador em Lote</option>
+                <option value="Manutenção Programada">Manutenção Programada</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Título</label>
+            <input id="fb-title" type="text" placeholder="Ex.: Erro ao verificar atualizações ou sugestão de nova função" style="width:100%;padding:8px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:13px;" required />
+          </div>
+
+          <div>
+            <label style="display:block;font-size:12px;color:var(--text-muted);margin-bottom:4px;">Assunto</label>
+            <textarea id="fb-desc" rows="5" placeholder="Descreva o problema que aconteceu ou a melhoria que você gostaria..." style="width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:13px;resize:vertical;font-family:inherit;" required></textarea>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px;">
+            <button type="button" id="fb-modal-cancel" class="btn btn-ghost btn-sm">Cancelar</button>
+            <button type="button" id="btn-fb-copy" class="btn btn-secondary btn-sm">Copiar</button>
+            <button type="submit" id="btn-fb-send" class="btn btn-success btn-sm" ${state.isOnline ? '' : 'disabled'}>Enviar no GitHub</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    const close = () => backdrop.remove();
+    backdrop.querySelector('#fb-modal-close')?.addEventListener('click', close);
+    backdrop.querySelector('#fb-modal-cancel')?.addEventListener('click', close);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) close();
+    });
+
+    function buildIssuePayload() {
+      const kind = backdrop.querySelector('#fb-type').value;
+      const mod = backdrop.querySelector('#fb-module').value;
+      const titleInput = backdrop.querySelector('#fb-title').value.trim();
+      const descInput = backdrop.querySelector('#fb-desc').value.trim();
+
+      const prefix = kind === 'bug' ? '[Bug]: ' : '[Sugestão]: ';
+      const fullTitle = `${prefix}${titleInput}`;
+
+      const lines = [
+        kind === 'bug' ? '### Bug / Erro' : '### Sugestão de Melhoria',
+        descInput,
+      ];
+      if (mod) {
+        lines.push('', `**Aba:** ${mod}`);
+      }
+
+      const body = lines.join('\n');
+      const labels = kind === 'bug' ? 'bug' : 'enhancement';
+      const url = `https://github.com/GabrielMs556/SafeHub/issues/new?title=${encodeURIComponent(fullTitle)}&body=${encodeURIComponent(body)}&labels=${encodeURIComponent(labels)}`;
+      return { fullTitle, body, url };
+    }
+
+    backdrop.querySelector('#btn-fb-copy')?.addEventListener('click', async () => {
+      const titleInput = backdrop.querySelector('#fb-title').value.trim();
+      const descInput = backdrop.querySelector('#fb-desc').value.trim();
+      if (!titleInput && !descInput) {
+        showToast('Preencha o título e o assunto antes de copiar.', 'info');
+        return;
+      }
+      const { fullTitle, body } = buildIssuePayload();
+      try {
+        await navigator.clipboard.writeText(`${fullTitle}\n\n${body}`);
+        showToast('Copiado! Cole na página de Issues do GitHub quando estiver online.', 'success');
+      } catch {
+        showToast('Não foi possível copiar para a área de transferência.', 'error');
+      }
+    });
+
+    backdrop.querySelector('#form-modal-feedback')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { url } = buildIssuePayload();
+      await window.apexAPI.system.openGithubUrl(url);
+      showToast('Abrindo formulário no GitHub!', 'success');
+      close();
+    });
+
+    backdrop.querySelector('#fb-title')?.focus();
+  }
+
   const statusEl = document.getElementById('about-upd-status');
   const btnCheck = document.getElementById('btn-about-check-upd');
   const btnOpenGh = document.getElementById('btn-about-open-gh');
-  const fbForm = document.getElementById('form-about-feedback');
-  const btnFbCopy = document.getElementById('btn-fb-copy');
 
-  function buildIssuePayload() {
-    const kind = document.getElementById('fb-type').value;
-    const mod = document.getElementById('fb-module').value;
-    const titleInput = document.getElementById('fb-title').value.trim();
-    const descInput = document.getElementById('fb-desc').value.trim();
-    const includeSys = document.getElementById('fb-include-sys').checked;
-
-    const prefix = kind === 'bug' ? '[Bug]: ' : '[Sugestão]: ';
-    const fullTitle = `${prefix}${titleInput || (kind === 'bug' ? 'Problema encontrado no SafeHub' : 'Sugestão de melhoria')}`;
-
-    const lines = [
-      kind === 'bug' ? '### Descrição do Bug' : '### Sugestão de Melhoria',
-      descInput || '(Sem descrição)',
-      '',
-      `**Aba / Módulo:** ${mod}`,
-    ];
-    if (includeSys) {
-      lines.push(
-        '',
-        '### Informações Técnicas',
-        `- **Versão do SafeHub:** v${curVersion}`,
-        `- **Edição:** ${editionName}`,
-        `- **Sistema:** ${osSummary}`,
-        `- **Modo:** ${state.isOnline ? 'Online' : 'Offline'} | **Admin:** ${state.isAdmin ? 'Sim' : 'Não'}`
-      );
-    }
-
-    const body = lines.join('\n');
-    const labels = kind === 'bug' ? 'bug' : 'enhancement';
-    const url = `https://github.com/GabrielMs556/SafeHub/issues/new?title=${encodeURIComponent(fullTitle)}&body=${encodeURIComponent(body)}&labels=${encodeURIComponent(labels)}`;
-    return { fullTitle, body, url };
-  }
-
-  btnFbCopy?.addEventListener('click', async () => {
-    const titleInput = document.getElementById('fb-title').value.trim();
-    const descInput = document.getElementById('fb-desc').value.trim();
-    if (!titleInput && !descInput) {
-      showToast('Escreva um título ou descrição antes de copiar.', 'info');
-      return;
-    }
-    const { fullTitle, body } = buildIssuePayload();
-    try {
-      await navigator.clipboard.writeText(`${fullTitle}\n\n${body}`);
-      showToast('Relatório copiado! Cole em uma nova Issue no GitHub quando estiver online.', 'success');
-    } catch {
-      showToast('Não foi possível copiar para a área de transferência.', 'error');
-    }
-  });
-
-  fbForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const { url } = buildIssuePayload();
-    await window.apexAPI.system.openGithubUrl(url);
-    showToast('Abrindo formulário da Issue já preenchido no seu navegador!', 'success');
-  });
+  document.getElementById('btn-open-feedback-modal')?.addEventListener('click', openFeedbackModal);
 
   btnOpenGh?.addEventListener('click', () => {
     window.apexAPI.updater?.openReleases();
