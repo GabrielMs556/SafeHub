@@ -10,7 +10,7 @@
 
 [![release](https://img.shields.io/github/v/release/GabrielMs556/SafeHub)](https://github.com/GabrielMs556/SafeHub/releases/latest)
 ![downloads](https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total)
-[![stars](https://img.shields.io/github/stars/GabrielMs556/SafeHub?color=f59e0b&label=stars)](https://github.com/GabrielMs556/SafeHub/stargazers)
+[![stars](https://img.shields.io/github/stars/GabrielMs556/SafeHub?style=flat&color=f59e0b&label=stars)](https://github.com/GabrielMs556/SafeHub/stargazers)
 ![windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?logo=windows&logoColor=white)
 [![license](https://img.shields.io/github/license/GabrielMs556/SafeHub)](LICENSE)
 
