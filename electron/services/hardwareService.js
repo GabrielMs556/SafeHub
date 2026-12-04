@@ -251,69 +251,89 @@ async function getFullHardwareInventory() {
     }
 
     # 7. Audio Devices
-    $audio = if ($cimOk) {
-      @(Get-CimInstance Win32_SoundDevice -OperationTimeoutSec 3 | ForEach-Object {
-        [PSCustomObject]@{
-          name = $_.Name
-          manufacturer = $_.Manufacturer
-          status = $_.Status
-          pnpDeviceId = $_.PNPDeviceID
-        }
-      })
-    } else { @() }
+    $audio = @()
+    if ($cimOk) {
+      try {
+        $audio = @(Get-CimInstance Win32_SoundDevice -OperationTimeoutSec 3 -ErrorAction Stop | ForEach-Object {
+          [PSCustomObject]@{
+            name = $_.Name
+            manufacturer = $_.Manufacturer
+            status = $_.Status
+            pnpDeviceId = $_.PNPDeviceID
+          }
+        })
+      } catch { $audio = @() }
+    }
 
     # 8. Monitors
-    $monitors = if ($cimOk) {
-      @(Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID -OperationTimeoutSec 3 | ForEach-Object {
-        $mfg = if ($_.ManufacturerName) { ([System.Text.Encoding]::ASCII.GetString($_.ManufacturerName) -replace '\\0','').Trim() } else { '' }
-        $mdl = if ($_.UserFriendlyName) { ([System.Text.Encoding]::ASCII.GetString($_.UserFriendlyName) -replace '\\0','').Trim() } else { '' }
-        $ser = if ($_.SerialNumberID) { ([System.Text.Encoding]::ASCII.GetString($_.SerialNumberID) -replace '\\0','').Trim() } else { '' }
-        [PSCustomObject]@{
-          manufacturer = if ($mfg) { $mfg } else { 'Genérico' }
-          model = if ($mdl) { $mdl } else { 'Monitor PnP' }
-          serial = $ser
-          year = $_.YearOfManufacture
-        }
-      })
-    } else { @() }
+    $monitors = @()
+    if ($cimOk) {
+      try {
+        $monitors = @(Get-CimInstance -Namespace root\\wmi -ClassName WmiMonitorID -OperationTimeoutSec 3 -ErrorAction Stop | ForEach-Object {
+          $mfg = if ($_.ManufacturerName) { ([System.Text.Encoding]::ASCII.GetString($_.ManufacturerName) -replace '\\0','').Trim() } else { '' }
+          $mdl = if ($_.UserFriendlyName) { ([System.Text.Encoding]::ASCII.GetString($_.UserFriendlyName) -replace '\\0','').Trim() } else { '' }
+          $ser = if ($_.SerialNumberID) { ([System.Text.Encoding]::ASCII.GetString($_.SerialNumberID) -replace '\\0','').Trim() } else { '' }
+          [PSCustomObject]@{
+            manufacturer = if ($mfg) { $mfg } else { 'Genérico' }
+            model = if ($mdl) { $mdl } else { 'Monitor PnP' }
+            serial = $ser
+            year = $_.YearOfManufacture
+          }
+        })
+      } catch { $monitors = @() }
+    }
 
     # 9. Battery (if laptop)
-    $batteries = if ($cimOk) {
-      @(Get-CimInstance Win32_Battery -OperationTimeoutSec 3 | ForEach-Object {
-        [PSCustomObject]@{
-          name = $_.Name
-          estimatedChargeRemaining = $_.EstimatedChargeRemaining
-          status = $_.Status
-          designVoltageMv = $_.DesignVoltage
-        }
-      })
-    } else { @() }
+    $batteries = @()
+    if ($cimOk) {
+      try {
+        $batteries = @(Get-CimInstance Win32_Battery -OperationTimeoutSec 3 -ErrorAction Stop | ForEach-Object {
+          [PSCustomObject]@{
+            name = $_.Name
+            estimatedChargeRemaining = $_.EstimatedChargeRemaining
+            status = $_.Status
+            designVoltageMv = $_.DesignVoltage
+          }
+        })
+      } catch { $batteries = @() }
+    }
 
     [PSCustomObject]@{
       scannedAt = (Get-Date).ToString('o')
       cimAvailable = $cimOk
-      cpus = $cpus
+      cpus = @($cpus)
       motherboard = $motherboard
       ram = $ramSummary
-      gpus = $gpus
+      gpus = @($gpus)
       storage = [PSCustomObject]@{
-        physicalDisks = $physDisks
-        volumes = $volumes
+        physicalDisks = @($physDisks)
+        volumes = @($volumes)
       }
-      network = $netAdapters
-      audio = $audio
-      monitors = $monitors
-      batteries = $batteries
+      network = @($netAdapters)
+      audio = @($audio)
+      monitors = @($monitors)
+      batteries = @($batteries)
     } | ConvertTo-Json -Depth 6 -Compress
   `;
 
+  const toArray = (v) => (Array.isArray(v) ? v : (v && typeof v === 'object' ? [v] : []));
   const result = await runPsJson(script, { timeoutMs: 25000 });
   if (result) {
-    if (result.ram && !result.ram.totalBytes) {
-      result.ram.totalBytes = os.totalmem();
+    result.cpus = toArray(result.cpus);
+    result.gpus = filterAndSortGpus(toArray(result.gpus));
+    result.network = toArray(result.network);
+    result.audio = toArray(result.audio);
+    result.monitors = toArray(result.monitors);
+    result.batteries = toArray(result.batteries);
+    if (result.ram) {
+      if (!result.ram.totalBytes) result.ram.totalBytes = os.totalmem();
+      result.ram.sticks = toArray(result.ram.sticks);
     }
-    if (Array.isArray(result.gpus)) {
-      result.gpus = filterAndSortGpus(result.gpus);
+    if (result.storage) {
+      result.storage.physicalDisks = toArray(result.storage.physicalDisks);
+      result.storage.volumes = toArray(result.storage.volumes);
+    } else {
+      result.storage = { physicalDisks: [], volumes: [] };
     }
   }
   return result;

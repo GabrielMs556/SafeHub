@@ -19,6 +19,11 @@ export async function renderHardware(container, state) {
   const exportBtn = document.getElementById('btn-export-hw');
   const scanBtn = document.getElementById('btn-scan-hw');
 
+  function asArray(v) {
+    if (Array.isArray(v)) return v;
+    return v && typeof v === 'object' ? [v] : [];
+  }
+
   function renderData(inv) {
     if (!inv) {
       resultsEl.innerHTML = `<div class="card">Clique em <strong>Escanear Hardware</strong> para identificar todas as peças instaladas.</div>`;
@@ -27,7 +32,7 @@ export async function renderHardware(container, state) {
 
     exportBtn.disabled = false;
 
-    const cpusHtml = (inv.cpus || []).map((c) => `
+    const cpusHtml = asArray(inv.cpus).map((c) => `
       <div class="kv-list">
         <div class="kv-item"><span class="kv-label">Modelo</span><span class="kv-val">${escapeHtml(c.name)}</span></div>
         <div class="kv-item"><span class="kv-label">Núcleos / Threads</span><span class="kv-val">${c.cores} Núcleos / ${c.logicalProcessors} Threads</span></div>
@@ -51,7 +56,7 @@ export async function renderHardware(container, state) {
     `;
 
     const ram = inv.ram || { sticks: [] };
-    const ramSticksHtml = (ram.sticks || []).map((s, i) => `
+    const ramSticksHtml = asArray(ram.sticks).map((s, i) => `
       <div class="target-row" style="margin-top:8px;">
         <div class="target-info">
           <div class="target-name">
@@ -66,7 +71,7 @@ export async function renderHardware(container, state) {
       </div>
     `).join('');
 
-    const gpusHtml = (inv.gpus || []).map((g) => `
+    const gpusHtml = asArray(inv.gpus).map((g) => `
       <div class="card" style="background:var(--bg-surface);margin-bottom:10px;">
         <div class="card-title">${escapeHtml(g.name)} <span class="badge ${g.status === 'OK' ? 'badge-green' : 'badge-amber'}">${escapeHtml(g.status || 'OK')}</span></div>
         <div class="kv-list">
@@ -77,7 +82,7 @@ export async function renderHardware(container, state) {
       </div>
     `).join('');
 
-    const disksHtml = (inv.storage?.physicalDisks || []).map((d) => {
+    const disksHtml = asArray(inv.storage?.physicalDisks).map((d) => {
       const healthBadge = d.healthStatus === 'Healthy' ? 'badge-green' : 'badge-red';
       return `
         <div class="target-row">
@@ -99,29 +104,30 @@ export async function renderHardware(container, state) {
       `;
     }).join('');
 
-    const netHtml = (inv.network || []).map((n) => `
+    const netHtml = asArray(inv.network).map((n) => `
       <div class="kv-item">
         <span class="kv-label">${escapeHtml(n.name)} (${escapeHtml(n.description)})</span>
         <span class="kv-val">${escapeHtml(n.status)} • ${escapeHtml(n.linkSpeed || '-')} • MAC ${escapeHtml(n.macAddress || '-')}</span>
       </div>
     `).join('');
 
-    const audioHtml = (inv.audio || []).map((a) => `
+    const audioHtml = asArray(inv.audio).map((a) => `
       <div class="kv-item">
         <span class="kv-label">${escapeHtml(a.name)}</span>
         <span class="kv-val">${escapeHtml(a.manufacturer || '-')} (${escapeHtml(a.status || 'OK')})</span>
       </div>
     `).join('');
 
-    const monHtml = (inv.monitors || []).map((m) => `
+    const monHtml = asArray(inv.monitors).map((m) => `
       <div class="kv-item">
         <span class="kv-label">${escapeHtml(m.manufacturer)} ${escapeHtml(m.model)}</span>
         <span class="kv-val">Série: ${escapeHtml(m.serial || '-')} (${m.year || '-'})</span>
       </div>
     `).join('');
 
-    const batHtml = (inv.batteries || []).length
-      ? inv.batteries.map((b) => `<div class="kv-item"><span class="kv-label">${escapeHtml(b.name)}</span><span class="kv-val">${b.estimatedChargeRemaining}% • ${escapeHtml(b.status)}</span></div>`).join('')
+    const batList = asArray(inv.batteries);
+    const batHtml = batList.length
+      ? batList.map((b) => `<div class="kv-item"><span class="kv-label">${escapeHtml(b.name)}</span><span class="kv-val">${b.estimatedChargeRemaining}% • ${escapeHtml(b.status)}</span></div>`).join('')
       : '<div class="stat-sub">Nenhuma bateria detectada (Desktop / PC de mesa).</div>';
 
     resultsEl.innerHTML = `
@@ -152,7 +158,7 @@ export async function renderHardware(container, state) {
 
       <div class="card" style="margin-bottom:16px;">
         <div class="card-title">Armazenamento (SSD / NVMe / HDD & Volumes)</div>
-        <div class="target-list">${disksHtml || (inv.storage?.volumes || []).map((v) => `
+        <div class="target-list">${disksHtml || asArray(inv.storage?.volumes).map((v) => `
           <div class="target-row">
             <div class="target-info">
               <div class="target-name">

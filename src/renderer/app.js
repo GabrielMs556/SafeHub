@@ -213,9 +213,11 @@ if (introOverlay) {
     if (introStarted) return;
     introStarted = true;
     if (introFrame) {
-      introFrame.addEventListener('load', beginIntroSequence, { once: true });
+      introFrame.addEventListener('load', () => {
+        requestAnimationFrame(() => requestAnimationFrame(beginIntroSequence));
+      }, { once: true });
       introFrame.src = '../artes/SafeHub-Intro-Cinema.html';
-      setTimeout(beginIntroSequence, 600);
+      setTimeout(beginIntroSequence, 3500);
     } else {
       beginIntroSequence();
     }
@@ -233,8 +235,8 @@ if (introOverlay) {
     }
   }).catch(() => {});
 
-  // Fallback de segurança caso o evento já tenha ocorrido
-  setTimeout(launchIntroWhenVisible, 1500);
+  // Fallback amplo apenas se o evento de janela não chegar
+  setTimeout(launchIntroWhenVisible, 6000);
 } else {
   startHeavyPreloads();
 }

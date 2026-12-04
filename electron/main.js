@@ -55,11 +55,18 @@ function createWindow() {
   mainWindow.on('maximize', () => sendStream('window:maximized', true));
   mainWindow.on('unmaximize', () => sendStream('window:maximized', false));
 
-  mainWindow.once('ready-to-show', () => {
+  mainWindow.once('show', () => {
     windowShown = true;
+    sendStream('window:ready-shown', true);
+  });
+
+  mainWindow.once('ready-to-show', () => {
     mainWindow.maximize();
     mainWindow.show();
-    sendStream('window:ready-shown', true);
+    if (!windowShown) {
+      windowShown = true;
+      sendStream('window:ready-shown', true);
+    }
   });
 
   mainWindow.loadFile(path.join(__dirname, '..', 'src', 'index.html'));
