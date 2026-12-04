@@ -26,85 +26,97 @@
 
 ## Funcionalidades
 
-### Visão Geral & Modo Online / Offline
+### Visão geral do sistema
 
-- Detecta automaticamente a conexão na abertura e permite escolher entre **Modo Online** e **Modo Offline** (com alternância a qualquer momento pela barra superior)
-- Monitora uso de memória RAM, espaço em disco, tempo de atividade, status do Microsoft Defender e último registro de limpeza
-- Reinicie com privilégios de **Administrador** em 1 clique direto pela barra superior (suportado tanto no instalador quanto na versão portátil)
-- Mantém todas as ferramentas locais operando normalmente em máquinas sem acesso à internet
+- Acompanhe, em um único painel, o uso de memória RAM, o espaço livre em disco, o tempo de atividade, o status da proteção em tempo real do Microsoft Defender e a última limpeza realizada.
+- Ao iniciar, o SafeHub verifica a conexão e permite escolher o **Modo Online** ou **Modo Offline**. Você pode alternar entre eles pela barra superior durante o atendimento.
+- Para executar tarefas que exigem elevação, selecione **Usuário Padrão (Elevar)** e confirme a solicitação do Windows. O recurso está disponível nas edições instalada e portátil.
 
-### Limpeza, Reparo & Segurança
+### Limpeza, reparo e segurança
 
-- Limpe com segurança arquivos temporários do usuário e do Windows, Prefetch, cache do Windows Update, relatórios de erro/BSOD, miniaturas e caches de shaders (DirectX/NVIDIA/AMD)
-- Remova caches de navegadores (Edge, Chrome, Brave e Firefox preservando senhas e favoritos) e de aplicativos (Discord, Steam, Epic, Spotify e VS Code)
-- Execute ferramentas nativas de reparo do Windows ao vivo com log em tempo real: `DISM /CheckHealth`, `DISM /ScanHealth`, `DISM /RestoreHealth`, `sfc /scannow`, `chkdsk` (somente leitura) e `ipconfig /flushdns`
-- Dispare varreduras do Microsoft Defender (`MpCmdRun.exe` — Rápida, Completa ou Pasta Específica) e audite pontos locais de persistência (`hosts` e inicialização)
+| Recurso | O que você pode fazer |
+| --- | --- |
+| **Limpeza do Windows** | Remover arquivos temporários, dados de Prefetch, cache do Windows Update, relatórios de erro e de tela azul, miniaturas e caches de shaders do DirectX, da NVIDIA e da AMD. |
+| **Navegadores e aplicativos** | Limpar o cache do Edge, Chrome, Brave e Firefox, preservando senhas e favoritos. A limpeza também abrange Discord, Steam, Epic, Spotify e VS Code. |
+| **Diagnóstico e reparo** | Verificar e reparar a imagem do Windows com DISM (`/CheckHealth`, `/ScanHealth` e `/RestoreHealth`), verificar os arquivos do sistema com `sfc /scannow`, examinar o disco com `chkdsk` em modo de leitura e limpar o cache DNS com `ipconfig /flushdns`. A saída dos comandos aparece em tempo real. |
+| **Segurança** | Executar uma verificação rápida, completa ou de uma pasta específica com o Microsoft Defender (`MpCmdRun.exe`). A auditoria local permite revisar o arquivo `hosts` e os itens de inicialização. |
 
-### Hardware, Saúde & Overclock
+### Hardware e saúde do computador
 
-- Inventário completo de CPU, Placa-Mãe e BIOS, pentes individuais de memória RAM e slots livres, GPUs (com leitura real de VRAM acima de 4 GB), SSD/NVMe/HDD, rede, áudio, monitores e bateria
-- Acompanhamento de temperaturas, saúde SMART de discos e detecção automática de perfis XMP/Overclock
-- Histórico persistente salvo localmente em gráficos para comparar a evolução do computador e exportação completa do inventário em `.json`
+- **Inventário de componentes.** Consulte processador, placa-mãe, BIOS, módulos de RAM, slots de memória livres, GPUs e memória de vídeo, incluindo placas com mais de 4 GB de VRAM. O inventário também identifica discos, interfaces de rede, dispositivos de áudio, monitores e bateria.
+- **Sensores e indicadores.** Acompanhe temperaturas, consulte os indicadores SMART de HDDs e SSDs e verifique indícios de perfis XMP ou overclock conforme os dados disponíveis no equipamento.
+- **Histórico e exportação.** Compare as leituras ao longo do tempo em gráficos e exporte o inventário em JSON para documentar o atendimento.
 
-### Drivers (Online & Offline)
+### Drivers online e offline
 
-- Listagem e diagnóstico detalhado dos drivers atualmente instalados no sistema
-- **Online:** busca atualizações oficiais pendentes diretamente nos servidores do Windows Update e oferece atalhos diretos para os sites oficiais das marcas detectadas no PC
-- **Offline:** selecione uma pasta ou pendrive com pacotes `.inf` ou `.exe` para instalar em lote via `PnPUtil` em computadores desconectados
-- Backup completo de drivers e sugestão prévia de **Ponto de Restauração** antes de aplicar atualizações
+Consulte os drivers instalados e escolha a origem dos pacotes de acordo com a conectividade do computador.
 
-### Sistema, Usuários & Reset
+| Modo | Como funciona |
+| --- | --- |
+| **Online** | Consulta atualizações de drivers disponíveis no Windows Update e oferece atalhos para as páginas oficiais dos fabricantes identificados. |
+| **Offline** | Localiza pacotes em uma pasta ou pendrive e organiza a instalação em lote. Pacotes `.inf` são aplicados com o PnPUtil, e instaladores `.exe` são executados separadamente. |
 
-- Listagem e gerenciamento de contas de usuário locais do Windows (criação e ativação/desativação)
-- Atalhos rápidos para restauração e recuperação do sistema, além de criação guiada de **Pontos de Restauração**
+Antes de aplicar alterações, o SafeHub oferece opções de backup dos drivers e sugere a criação de um ponto de restauração.
 
-### Apps, Processos & Restauração
+### Contas de usuário e recuperação
 
-- Catálogo completo de aplicativos instalados (Win32, Loja/UWP e Winget) com classificação clara de segurança (*Pode Remover*, *Atenção*, *Crítico*), estimativa de uso e opção de remoção forçada
-- Gerenciamento inteligente de processos abertos (agrupando instâncias repetidas de navegadores/apps para evitar confusão)
-- Controle de serviços do Windows filtrados por nível de risco e gerenciador dedicado de Pontos de Restauração
+- Liste as contas locais do Windows, crie usuários e ative ou desative contas existentes.
+- Acesse as opções de restauração e recuperação do Windows e crie pontos de restauração pelo aplicativo.
 
-### Instalador em Lote & Perfis
+### Aplicativos, processos e serviços
 
-- Detecta automaticamente quais programas do catálogo já estão instalados no computador (cruzando Registro do Windows, StartApps, Loja/Appx e Winget)
-- **Kit Pós-Formatação pronto:** inclui Google Chrome, WinRAR, Visual C++ 2015–2022 (x64 e x86), .NET Desktop Runtime 8 e Adobe Acrobat Reader
-- Crie, edite e exclua **Perfis Personalizados** com seus próprios conjuntos de programas, além de adicionar ou remover aplicativos do catálogo livremente (via busca no Winget ou manualmente)
-- **Analisador de Pasta / Pendrive Offline:** selecione uma pasta local com seus instaladores `.exe` e `.msi`; o SafeHub varre subpastas e metadados dos arquivos, cruza automaticamente com seus Perfis e Kit e mostra o que está disponível para instalar em fila
+- **Desinstalação.** Consulte aplicativos Win32, pacotes da Microsoft Store e programas identificados pelo WinGet. O catálogo exibe estimativas de uso, oferece remoção forçada e classifica os itens como **Pode Remover**, **Atenção** ou **Crítico**.
+- **Processos.** Visualize as instâncias de um mesmo aplicativo em grupo para identificar, por exemplo, os vários processos de um navegador.
+- **Serviços e restauração.** Filtre os serviços do Windows por nível de risco e acesse o gerenciador de pontos de restauração antes de alterar a configuração do sistema.
 
-### Auto-Atualização & Tudo Mais
+### Instalação em lote e pós-formatação
 
-- Verificação automática de novas versões publicadas no GitHub Releases ao abrir o app no Modo Online (`electron-updater`)
-- Na edição instalada (`SafeHub-Setup`), baixa em segundo plano, reinicia e aplica a atualização sozinho com 1 clique em **Atualizar Agora**
-- 100% local e sem telemetria: perfis, catálogo e histórico de saúde ficam salvos apenas no computador do usuário (`safehub-history.json`)
-- Abertura cinematográfica em 3D, barra de janela integrada personalizada e aba **Sobre o SafeHub** com políticas de privacidade e funcionamento técnico
+O instalador em lote compara o catálogo com o Registro do Windows, o StartApps, os pacotes Appx e o WinGet para identificar quais programas já estão presentes na máquina.
 
-## Download e Instalação
+| Recurso | Aplicação |
+| --- | --- |
+| **Kit Pós-Formatação** | Reúne Google Chrome, WinRAR, Microsoft Visual C++ Redistributable 2015–2022 (x86 e x64), .NET Desktop Runtime 8 e Adobe Acrobat Reader. |
+| **Perfis personalizados** | Crie, edite ou exclua conjuntos de programas para diferentes tipos de estação. O catálogo aceita aplicativos encontrados pelo WinGet e entradas adicionadas manualmente. |
+| **Instalação por pasta ou pendrive** | O SafeHub percorre a pasta selecionada e suas subpastas, identifica instaladores `.exe` e `.msi` pelos metadados e compara os resultados com o kit e os perfis. Os programas encontrados ficam disponíveis para instalação em fila. |
 
-Acesse a página de [**Releases**](https://github.com/GabrielMs556/SafeHub/releases/latest) para baixar a última versão para Windows 10 e Windows 11 (x64):
+### Atualizações e privacidade
 
-- **`SafeHub-Setup-1.0.0.exe`**: instalador padrão no Windows com atalhos e atualização automática completa
-- **`SafeHub-Portable-1.0.0.exe`**: executável único portátil para rodar direto de um pendrive sem instalar
+- **Atualização do SafeHub.** No Modo Online, o aplicativo consulta as versões publicadas no GitHub Releases por meio do `electron-updater`. Na edição instalada, o download ocorre em segundo plano. Ao selecionar **Atualizar Agora**, o SafeHub reinicia e aplica a nova versão.
+- **Armazenamento local.** Os perfis, o catálogo e o histórico permanecem no computador. O histórico de saúde é registrado em `safehub-history.json`. O aplicativo não coleta telemetria de uso.
+- **Interface.** O SafeHub conta com abertura animada em 3D e barra de janela integrada. A seção **Sobre o SafeHub** reúne informações técnicas e a política de privacidade.
 
-<details>
-<summary><strong>Para desenvolvedores: como rodar ou compilar o projeto a partir do código</strong></summary>
+## Download e instalação
 
-Requer **Node.js 18+** e **Git** no **Windows x64**:
+O SafeHub está disponível para **Windows 10 e Windows 11 de 64 bits**. Abra a release mais recente e escolha um dos executáveis na seção **Assets**. [Baixar o SafeHub](https://github.com/GabrielMs556/SafeHub/releases/latest)
+
+| Edição | Arquivo | Quando usar |
+| --- | --- | --- |
+| **Instalador** | `SafeHub-Setup-<versão>.exe` | Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo. |
+| **Portátil** | `SafeHub-Portable-<versão>.exe` | Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores. |
+
+## Desenvolvimento
+
+Para executar ou compilar o projeto, utilize **Windows x64**, **Node.js 18 ou superior**, **npm** e **Git**.
+
+### Executar localmente
 
 ```powershell
-# Clonar o repositório e instalar dependências
 git clone https://github.com/GabrielMs556/SafeHub.git
 cd SafeHub
 npm install
-
-# Rodar em desenvolvimento
 npm start
+```
 
-# Gerar Setup + Portable em dist/
+### Gerar o instalador e a edição portátil
+
+Na raiz do projeto, execute:
+
+```powershell
 npm run build
 ```
 
-</details>
+Os executáveis das edições **Setup** e **Portable** são gerados na pasta `dist/`.
 
 ## Licença
 
-SafeHub é licenciado sob a [Licença MIT](LICENSE).
+O SafeHub é distribuído sob a [Licença MIT](./LICENSE).
