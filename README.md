@@ -5,7 +5,10 @@
   <h1 align="center">SafeHub</h1>
 
   <p align="center">
-    <strong>SafeHub é uma suíte open-source para Windows criada para ser a ferramenta única de que você precisa para diagnosticar, limpar, otimizar, atualizar drivers e preparar computadores após formatação — online ou offline. Escrito em Node.js (Electron) com integração nativa PowerShell, WMI/CIM, PnPUtil e Winget.</strong>
+    <strong>SafeHub é uma aplicação de código aberto para diagnóstico e manutenção de PCs. Em uma única interface, técnicos de TI podem consultar o hardware, limpar arquivos temporários, reparar o sistema, atualizar drivers e instalar aplicativos em lote após a formatação.</strong>
+  </p>
+  <p align="center">
+    <strong>Desenvolvido com Electron e Node.js, o SafeHub integra PowerShell, WMI/CIM, PnPUtil e WinGet. Com internet, consulta o Windows Update e o catálogo do WinGet. Em atendimentos offline, permite diagnosticar o computador e instalar drivers e programas a partir de uma pasta local ou de um pendrive.</strong>
   </p>
 
 <p align="center">
