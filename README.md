@@ -94,29 +94,6 @@ O SafeHub está disponível para **Windows 10 e Windows 11 de 64 bits**. Abra a 
 | **Instalador** | `SafeHub-Setup-<versão>.exe` | Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo. |
 | **Portátil** | `SafeHub-Portable-<versão>.exe` | Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores. |
 
-## Desenvolvimento
-
-Para executar ou compilar o projeto, utilize **Windows x64**, **Node.js 18 ou superior**, **npm** e **Git**.
-
-### Executar localmente
-
-```powershell
-git clone https://github.com/GabrielMs556/SafeHub.git
-cd SafeHub
-npm install
-npm start
-```
-
-### Gerar o instalador e a edição portátil
-
-Na raiz do projeto, execute:
-
-```powershell
-npm run build
-```
-
-Os executáveis das edições **Setup** e **Portable** são gerados na pasta `dist/`.
-
 ## Licença
 
 O SafeHub é distribuído sob a [Licença MIT](./LICENSE).
