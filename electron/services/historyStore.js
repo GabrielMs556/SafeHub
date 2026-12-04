@@ -1,0 +1,137 @@
+const fs = require('fs');
+const path = require('path');
+
+class HistoryStore {
+  constructor(baseDir) {
+    this.filePath = path.join(baseDir, 'safehub-history.json');
+    this.legacyPath = path.join(baseDir, 'apexcare-history.json');
+    this.data = this._load();
+  }
+
+  _defaultData() {
+    return {
+      cleaningLogs: [],
+      repairLogs: [],
+      securityLogs: [],
+      hardwareSnapshots: [],
+      healthSnapshots: [],
+      installerConfig: {
+        customApps: [],
+        hiddenIds: [],
+        customProfiles: [],
+      },
+      preferences: {
+        lastConnectionMode: null,
+      },
+    };
+  }
+
+  _load() {
+    try {
+      const target = fs.existsSync(this.filePath)
+        ? this.filePath
+        : (fs.existsSync(this.legacyPath) ? this.legacyPath : null);
+      if (target) {
+        const raw = fs.readFileSync(target, 'utf8');
+        const parsed = JSON.parse(raw);
+        return { ...this._defaultData(), ...parsed };
+      }
+    } catch {}
+    return this._defaultData();
+  }
+
+  _save() {
+    try {
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf8');
+    } catch (err) {
+      console.error('Failed to save history:', err);
+    }
+  }
+
+  addCleaningLog(entry) {
+    this.data.cleaningLogs.unshift({
+      id: Date.now().toString(36),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    });
+    this.data.cleaningLogs = this.data.cleaningLogs.slice(0, 50);
+    this._save();
+  }
+
+  addRepairLog(entry) {
+    this.data.repairLogs.unshift({
+      id: Date.now().toString(36),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    });
+    this.data.repairLogs = this.data.repairLogs.slice(0, 50);
+    this._save();
+  }
+
+  addSecurityLog(entry) {
+    this.data.securityLogs.unshift({
+      id: Date.now().toString(36),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    });
+    this.data.securityLogs = this.data.securityLogs.slice(0, 50);
+    this._save();
+  }
+
+  addHardwareSnapshot(snapshot) {
+    this.data.hardwareSnapshots.unshift({
+      id: Date.now().toString(36),
+      timestamp: new Date().toISOString(),
+      ...snapshot,
+    });
+    this.data.hardwareSnapshots = this.data.hardwareSnapshots.slice(0, 30);
+    this._save();
+  }
+
+  addHealthSnapshot(snapshot) {
+    if (!Array.isArray(this.data.healthSnapshots)) {
+      this.data.healthSnapshots = [];
+    }
+    this.data.healthSnapshots.unshift({
+      id: Date.now().toString(36),
+      timestamp: new Date().toISOString(),
+      ...snapshot,
+    });
+    this.data.healthSnapshots = this.data.healthSnapshots.slice(0, 60);
+    this._save();
+  }
+
+  clearHealthSnapshots() {
+    this.data.healthSnapshots = [];
+    this._save();
+  }
+
+  getInstallerConfig() {
+    if (!this.data.installerConfig) {
+      this.data.installerConfig = { customApps: [], hiddenIds: [], customProfiles: [] };
+    }
+    return {
+      customApps: Array.isArray(this.data.installerConfig.customApps) ? this.data.installerConfig.customApps : [],
+      hiddenIds: Array.isArray(this.data.installerConfig.hiddenIds) ? this.data.installerConfig.hiddenIds : [],
+      customProfiles: Array.isArray(this.data.installerConfig.customProfiles) ? this.data.installerConfig.customProfiles : [],
+    };
+  }
+
+  saveInstallerConfig(cfg) {
+    this.data.installerConfig = {
+      customApps: Array.isArray(cfg.customApps) ? cfg.customApps : [],
+      hiddenIds: Array.isArray(cfg.hiddenIds) ? cfg.hiddenIds : [],
+      customProfiles: Array.isArray(cfg.customProfiles) ? cfg.customProfiles : [],
+    };
+    this._save();
+    return this.data.installerConfig;
+  }
+
+  getAll() {
+    return this.data;
+  }
+}
+
+module.exports = HistoryStore;
+

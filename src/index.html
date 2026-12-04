@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self';" />
+  <title>SafeHub</title>
+  <link rel="icon" type="image/x-icon" href="../artes/icone_app.ico" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <!-- Barra Superior Personalizada (Frameless) -->
+  <div id="custom-titlebar" class="titlebar">
+    <div class="titlebar-spacer"></div>
+    <div class="titlebar-controls">
+      <button id="tb-min" type="button" class="tb-dot-btn" title="Minimizar" aria-label="Minimizar">
+        <span class="tb-dot yellow">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="2.5" y1="6" x2="9.5" y2="6"/></svg>
+        </span>
+      </button>
+      <button id="tb-max" type="button" class="tb-dot-btn" title="Maximizar / Restaurar" aria-label="Maximizar ou Restaurar">
+        <span class="tb-dot green">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 5V3h2M9 7v2H7M3 3l2.4 2.4M9 9L6.6 6.6"/></svg>
+        </span>
+      </button>
+      <button id="tb-close" type="button" class="tb-dot-btn" title="Fechar" aria-label="Fechar">
+        <span class="tb-dot red">
+          <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="3" x2="9" y2="9"/><line x1="9" y1="3" x2="3" y2="9"/></svg>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Tela de Abertura (Intro Cinema 3,5s) -->
+  <div id="intro-overlay" class="intro-overlay">
+    <iframe id="intro-frame" class="intro-frame" src="../artes/SafeHub-Intro-Cinema.html" title="Abertura SafeHub"></iframe>
+  </div>
+
+  <!-- Tela Inicial: Pergunta de Conexão (Online vs Offline) -->
+  <div id="startup-gate" class="startup-gate">
+    <div class="gate-card">
+      <div class="gate-brand">
+        <div class="brand-logo brand-img">
+          <img src="../artes/icone_app.png" alt="SafeHub" />
+        </div>
+        <div>
+          <h1>SafeHub</h1>
+          <p class="subtitle">Central Completa de Manutenção, Diagnóstico e Otimização Windows</p>
+        </div>
+      </div>
+
+      <div id="gate-probe-box" class="probe-box">
+        <div class="spinner-sm"></div>
+        <span>Verificando conexão de rede e permissões do sistema...</span>
+      </div>
+
+      <div class="gate-question">
+        <h2>Você está com acesso à internet neste computador agora?</h2>
+        <p>Antes de iniciar, escolha o modo de operação. Mesmo sem internet, todas as ferramentas locais de limpeza, reparo, diagnóstico e remoção continuam funcionando.</p>
+      </div>
+
+      <div class="gate-choices">
+        <button id="btn-choose-online" class="choice-card choice-online">
+          <div class="choice-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+          </div>
+          <div class="choice-body">
+            <div class="choice-title">Estou com Internet (Modo Online)</div>
+            <div class="choice-desc">Habilita atualização de definições de antivírus, DISM RestoreHealth online, busca de drivers oficiais e instalação automática de apps.</div>
+          </div>
+          <span id="badge-detected-online" class="choice-badge hidden">Detectado</span>
+        </button>
+
+        <button id="btn-choose-offline" class="choice-card choice-offline">
+          <div class="choice-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="1" y1="1" x2="23" y2="23" />
+              <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55" />
+              <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39" />
+              <path d="M10.71 5.05A16 16 0 0 1 22.58 9" />
+              <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88" />
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+              <line x1="12" y1="20" x2="12.01" y2="20" />
+            </svg>
+          </div>
+          <div class="choice-body">
+            <div class="choice-title">Estou sem Internet (Modo Offline)</div>
+            <div class="choice-desc">Desativa recursos online e opera 100% localmente: limpeza de caches, SFC/DISM local, hardware, auditoria de malware, drivers offline e gestão de apps/processos.</div>
+          </div>
+          <span id="badge-detected-offline" class="choice-badge hidden">Detectado</span>
+        </button>
+      </div>
+
+      <div class="gate-footer">
+        <button id="btn-recheck-net" class="btn btn-ghost btn-sm">Verificar Conexão Novamente</button>
+        <span id="gate-admin-hint" class="gate-hint"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shell Principal -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo sm brand-img">
+          <img src="../artes/icone_app.png" alt="SafeHub" />
+        </div>
+        <div class="brand-name">SafeHub</div>
+      </div>
+
+      <nav class="nav-list">
+        <div class="nav-section-label">Módulos Ativos</div>
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Visão Geral</span>
+        </button>
+        <button class="nav-item" data-view="cleaner">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+          <span>Limpeza, Reparo & Segurança</span>
+        </button>
+        <button class="nav-item" data-view="hardware">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+          <span>Peças do PC (Hardware)</span>
+        </button>
+        <button class="nav-item" data-view="health">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Saúde, Histórico & OC</span>
+        </button>
+        <button class="nav-item" data-view="drivers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+          <span>Drivers Online/Offline</span>
+        </button>
+        <button class="nav-item" data-view="systools">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span>Sistema, Usuários & Reset</span>
+        </button>
+
+        <div class="nav-section-label">Sistema & Otimização</div>
+        <button class="nav-item" data-view="apps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Apps & Desinstalador</span>
+        </button>
+        <button class="nav-item" data-view="processes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Processos & Restauração</span>
+        </button>
+        <button class="nav-item" data-view="installer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><rect x="4" y="17" width="16" height="4" rx="1"/></svg>
+          <span>Instalador em Lote</span>
+        </button>
+
+        <div class="nav-section-label">Informações</div>
+        <button class="nav-item" data-view="about">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>Sobre o SafeHub</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-status" id="sidebar-host-info">Carregando sistema...</div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-title" id="topbar-title">Visão Geral</div>
+        <div class="topbar-actions">
+          <button id="pill-bg-task" class="status-pill bg-task hidden" title="Clique para abrir a tarefa em andamento">
+            <span class="spinner-xs"></span>
+            <span id="pill-bg-task-text">Em segundo plano...</span>
+          </button>
+          <button id="pill-mode" class="status-pill" title="Clique para alternar entre Modo Online e Modo Offline">
+            <span class="dot"></span>
+            <span id="pill-mode-text">Online</span>
+          </button>
+          <button id="pill-admin" class="status-pill" title="Status de privilégios do Windows">
+            <span class="dot"></span>
+            <span id="pill-admin-text">Verificando...</span>
+          </button>
+        </div>
+      </header>
+
+      <main id="view-container" class="view-container"></main>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="renderer/app.js"></script>
+</body>
+</html>
+

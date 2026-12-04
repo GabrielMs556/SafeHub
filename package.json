@@ -1,0 +1,89 @@
+{
+  "name": "safehub",
+  "version": "1.0.0",
+  "description": "Aplicativo completo de manutenção, diagnóstico, limpeza e otimização de computadores Windows",
+  "main": "electron/main.js",
+  "author": "Gabriel Medeiros",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GabrielMs556/SafeHub.git"
+  },
+  "homepage": "https://github.com/GabrielMs556/SafeHub",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "build": "electron-builder --win",
+    "build:nsis": "electron-builder --win nsis",
+    "build:portable": "electron-builder --win portable"
+  },
+  "keywords": [
+    "windows",
+    "maintenance",
+    "cleaner",
+    "hardware",
+    "diagnostics",
+    "drivers",
+    "winget"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "build": {
+    "appId": "com.safehub.app",
+    "productName": "SafeHub",
+    "copyright": "Copyright © 2026 Gabriel Medeiros",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "artes/icone_app.ico",
+      "artes/icone_app.png",
+      "artes/SafeHub-Intro-Cinema.html",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "GabrielMs556",
+        "repo": "SafeHub"
+      }
+    ],
+    "win": {
+      "icon": "artes/icone_app.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SafeHub",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}.${ext}"
+    }
+  }
+}

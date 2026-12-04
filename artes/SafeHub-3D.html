@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SafeHub</title><style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;overflow:hidden;color:#edf6f3;background:radial-gradient(ellipse at 40% 47%,#19383c,#0c181e 42%,#080e14 82%);font-family:Inter,"Segoe UI",sans-serif}
+.board{position:fixed;inset:0;width:100%;height:100%;opacity:.45;pointer-events:none}
+main{position:relative;display:flex;align-items:center;gap:clamp(22px,4vw,60px)}
+.stage{--side:clamp(25px,4.3vw,62px);perspective:800px;position:relative}
+.stage:before{content:"";position:absolute;inset:90% -12% -22%;background:radial-gradient(ellipse,#54c6a839,transparent 68%);filter:blur(5px)}
+.mark{display:grid;grid-template-columns:repeat(2,var(--side));gap:calc(var(--side)*.17);transform-style:preserve-3d;transform:rotateX(29deg) rotateY(-29deg) rotateZ(-8deg)}
+.cube{width:var(--side);height:var(--side);position:relative;transform-style:preserve-3d;animation:join 2s cubic-bezier(.18,.7,.24,1) both}
+.cube:nth-child(1){--x:-110%;--y:-130%;--z:70px}
+.cube:nth-child(2){--x:90%;--y:-90%;--z:-72px;animation-delay:.15s}
+.cube:nth-child(3){--x:-110%;--y:100%;--z:-64px;animation-delay:.28s}
+.cube:nth-child(4){--x:95%;--y:110%;--z:90px;animation-delay:.42s}
+.face{position:absolute;inset:0;backface-visibility:hidden;border:1px solid #aeffe64a;border-radius:2px;--d:calc(var(--side)/2)}
+.front{transform:translateZ(var(--d));background:linear-gradient(135deg,#a9ffdd,#40bb9d)}
+.back{transform:rotateY(180deg) translateZ(var(--d))}
+.right,.back,.left{background:linear-gradient(160deg,#338c80,#104d4d)}
+.right{transform:rotateY(90deg) translateZ(var(--d))}
+.left{transform:rotateY(-90deg) translateZ(var(--d))}
+.top{transform:rotateX(90deg) translateZ(var(--d));background:linear-gradient(105deg,#daffea,#84dbbf)}
+.bottom{transform:rotateX(-90deg) translateZ(var(--d));background:#194e50}
+.cube:nth-child(2) .front,.cube:nth-child(3) .front{background:linear-gradient(135deg,#74b9ac,#347771)}
+h1{font-weight:650;font-size:clamp(52px,9vw,122px);line-height:1;margin:0;letter-spacing:-.065em;text-shadow:0 2px #506365,0 5px 16px #061215;animation:word 1.65s 1.85s both}
+h1 span{color:#86e7c6;font-weight:450}
+@keyframes join{from{transform:translate3d(var(--x),var(--y),var(--z)) rotateX(-72deg) rotateY(90deg) scale(.45)}to{transform:none}}
+@keyframes word{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.signal{stroke-dasharray:26 1150;animation:travel 3.5s ease-out both}
+@keyframes travel{from{stroke-dashoffset:80;opacity:0}20%{opacity:.9}to{stroke-dashoffset:-860;opacity:0}}
+@media(prefers-reduced-motion:reduce){.cube,h1,.signal{animation:none}.signal{display:none}}
+</style></head><body><svg class="board" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <pattern id="pads" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#57807e" opacity=".3"/></pattern>
+ <g id="corner" fill="none" stroke="#406a69" stroke-width="1.5">
+  <path id="line" d="M-10 244H97l75-75h142l77-77h92l60-60V-8"/>
+  <path d="M-10 255h114l76-76h142l77-77h89l66-66V-8M-10 266h121l77-77h142l77-77h88l70-70V-8M-10 278h129l77-78h142l77-77h84l78-78V-8"/>
+  <path d="M86 74H24L0 50M86 90H46l-53 53M86 106H56l-59 59M170 74h41l48-48h69M170 90h47l49-49h79M170 106h55l52-52h34"/>
+  <rect x="86" y="52" width="84" height="79" rx="6" fill="#17292e"/>
+  <rect x="98" y="64" width="60" height="55" rx="3"/>
+  <path d="M96 48h65M96 136h65" stroke-width="7" stroke-dasharray="3 5"/>
+  <circle cx="106" cy="72" r="2" fill="#87aa98"/>
+  <circle cx="328" cy="26" r="3"/><circle cx="345" cy="41" r="3"/><circle cx="311" cy="54" r="3"/>
+  <use href="#line" class="signal" stroke="#8ffada" stroke-width="2.5"/>
+ </g>
+</defs>
+<rect width="1200" height="720" fill="url(#pads)"/>
+<use href="#corner"/><use href="#corner" transform="translate(1200 720) rotate(180)"/>
+</svg><main><div class="stage" aria-hidden="true"><div class="mark"><div class="cube"><i class="face front"></i><i class="face back"></i><i class="face top"></i><i class="face bottom"></i><i class="face left"></i><i class="face right"></i></div>
+<div class="cube"><i class="face front"></i><i class="face back"></i><i class="face top"></i><i class="face bottom"></i><i class="face left"></i><i class="face right"></i></div>
+<div class="cube"><i class="face front"></i><i class="face back"></i><i class="face top"></i><i class="face bottom"></i><i class="face left"></i><i class="face right"></i></div>
+<div class="cube"><i class="face front"></i><i class="face back"></i><i class="face top"></i><i class="face bottom"></i><i class="face left"></i><i class="face right"></i></div></div></div><h1>Safe<span>Hub</span></h1></main>
+</body></html>
