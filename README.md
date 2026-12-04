@@ -8,11 +8,11 @@
     <strong>SafeHub é uma suíte open-source para Windows criada para ser a ferramenta única de que você precisa para diagnosticar, limpar, otimizar, atualizar drivers e preparar computadores após formatação — online ou offline. Escrito em Node.js (Electron) com integração nativa PowerShell, WMI/CIM, PnPUtil e Winget.</strong>
   </p>
 
-[![release](https://img.shields.io/github/v/release/GabrielMs556/SafeHub)](https://github.com/GabrielMs556/SafeHub/releases/latest)
-![downloads](https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total)
-[![stars](https://img.shields.io/github/stars/GabrielMs556/SafeHub?style=flat&color=f59e0b&label=stars)](https://github.com/GabrielMs556/SafeHub/stargazers)
-![windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?logo=windows&logoColor=white)
-[![license](https://img.shields.io/github/license/GabrielMs556/SafeHub)](LICENSE)
+[![release](https://img.shields.io/github/v/release/GabrielMs556/SafeHub?style=for-the-badge&logo=github&logoColor=white&label=RELEASE&labelColor=0369a1&color=0ea5e9)](https://github.com/GabrielMs556/SafeHub/releases/latest)
+![downloads](https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total?style=for-the-badge&label=DOWNLOADS&labelColor=b91c1c&color=ef4444)
+[![stars](https://img.shields.io/github/stars/GabrielMs556/SafeHub?style=for-the-badge&logo=github&logoColor=white&label=ESTRELAS&labelColor=3f6212&color=65a30d)](https://github.com/GabrielMs556/SafeHub/stargazers)
+![windows](https://img.shields.io/static/v1?label=WINDOWS&message=10%20/%2011%20x64&color=f59e0b&labelColor=b45309&style=for-the-badge)
+[![license](https://img.shields.io/github/license/GabrielMs556/SafeHub?style=for-the-badge&label=LICEN%C3%87A&labelColor=1d4ed8&color=3b82f6)](LICENSE)
 
 <p>
   <a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><img src="./artes/btn-setup.svg" alt="Baixar Instalador (Setup .exe)" height="60" /></a>&nbsp;&nbsp;<a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><img src="./artes/btn-portable.svg" alt="Baixar Portátil (Pendrive .exe)" height="60" /></a>
