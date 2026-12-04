@@ -101,8 +101,8 @@ O SafeHub está disponível para **Windows 10 e Windows 11 de 64 bits**. Abra a 
 
 | Edição | Arquivo | Quando usar |
 | --- | --- | --- |
-| **Instalador** | `SafeHub-Setup-<versão>.exe` | Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo. |
-| **Portátil** | `SafeHub-Portable-<versão>.exe` | Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores. |
+| **Instalador** | `SafeHub-Setup.exe` | Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo. |
+| **Portátil** | `SafeHub-Portable.exe` | Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores. |
 
 ## Feedback e bugs
 
