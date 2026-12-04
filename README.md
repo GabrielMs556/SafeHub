@@ -66,8 +66,15 @@ Antes de aplicar alterações, o SafeHub oferece opções de backup dos drivers 
 ### Aplicativos, processos e serviços
 
 - **Desinstalação.** Consulte aplicativos Win32, pacotes da Microsoft Store e programas identificados pelo WinGet. O catálogo exibe estimativas de uso, oferece remoção forçada e classifica os itens como **Pode Remover**, **Atenção** ou **Crítico**.
+- **Atualização de apps do PC.** Verifique automaticamente quais aplicativos instalados têm versão mais recente disponível pelo WinGet e atualize individualmente ou em lote.
 - **Processos.** Visualize as instâncias de um mesmo aplicativo em grupo para identificar, por exemplo, os vários processos de um navegador.
 - **Serviços e restauração.** Filtre os serviços do Windows por nível de risco e acesse o gerenciador de pontos de restauração antes de alterar a configuração do sistema.
+
+### Manutenção programada
+
+- **Ao ligar o PC.** Programe uma rotina leve de limpeza de arquivos temporários, checagem rápida do sistema (`DISM /CheckHealth`) e verificação rápida do Microsoft Defender sempre que entrar no Windows.
+- **Verificação periódica (7 dias).** Configure limpezas completas, verificação profunda de arquivos corrompidos (`DISM` + `sfc /scannow`), varredura completa do Defender e snapshot automático de saúde no intervalo desejado (3, 7, 15 ou 30 dias).
+- **Agendador do Windows.** As rotinas podem ser sincronizadas com o Agendador de Tarefas do Windows para rodar em segundo plano ou executadas sob demanda dentro do SafeHub.
 
 ### Instalação em lote e pós-formatação
 
@@ -83,7 +90,7 @@ O instalador em lote compara o catálogo com o Registro do Windows, o StartApps,
 
 - **Atualização do SafeHub.** No Modo Online, o aplicativo consulta as versões publicadas no GitHub Releases por meio do `electron-updater`. Na edição instalada, o download ocorre em segundo plano. Ao selecionar **Atualizar Agora**, o SafeHub reinicia e aplica a nova versão.
 - **Armazenamento local.** Os perfis, o catálogo e o histórico permanecem no computador. O histórico de saúde é registrado em `safehub-history.json`. O aplicativo não coleta telemetria de uso.
-- **Interface.** O SafeHub conta com abertura animada em 3D e barra de janela integrada. A seção **Sobre o SafeHub** reúne informações técnicas e a política de privacidade.
+- **Interface.** O SafeHub conta com abertura animada em 3D e barra de janela integrada. A seção **Sobre o SafeHub** reúne informações técnicas, a política de privacidade e envio direto de **bugs ou sugestões** para as Issues do GitHub.
 
 ## Download e instalação
 
@@ -93,6 +100,12 @@ O SafeHub está disponível para **Windows 10 e Windows 11 de 64 bits**. Abra a 
 | --- | --- | --- |
 | **Instalador** | `SafeHub-Setup-<versão>.exe` | Para manter o SafeHub instalado na estação, com atalhos no Windows e atualização pelo próprio aplicativo. |
 | **Portátil** | `SafeHub-Portable-<versão>.exe` | Para executar o SafeHub diretamente de uma pasta ou pendrive e levá-lo entre computadores. |
+
+## Feedback e bugs
+
+Encontrou algum erro ou tem alguma sugestão de melhoria para o SafeHub? Abra uma issue no repositório escolhendo entre o formulário de **Reportar um Bug / Erro** ou **Sugerir Melhoria**:
+
+- [Abrir nova Issue (Bug ou Sugestão)](https://github.com/GabrielMs556/SafeHub/issues/new/choose)
 
 ## Licença
 

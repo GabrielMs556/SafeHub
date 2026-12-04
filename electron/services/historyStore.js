@@ -20,6 +20,26 @@ class HistoryStore {
         hiddenIds: [],
         customProfiles: [],
       },
+      scheduleConfig: {
+        runOnAppOpen: true,
+        onLogon: {
+          enabled: false,
+          cleanTemp: true,
+          quickMalwareScan: true,
+          dismCheckHealth: true,
+          lastRunAt: null,
+        },
+        weekly: {
+          enabled: false,
+          intervalDays: 7,
+          deepClean: true,
+          sfcAndDismScan: true,
+          fullMalwareScan: true,
+          healthSnapshot: true,
+          lastRunAt: null,
+        },
+      },
+      scheduleLogs: [],
       preferences: {
         lastConnectionMode: null,
       },
@@ -126,6 +146,44 @@ class HistoryStore {
     };
     this._save();
     return this.data.installerConfig;
+  }
+
+  getScheduleConfig() {
+    const def = this._defaultData().scheduleConfig;
+    const cur = this.data.scheduleConfig || {};
+    return {
+      runOnAppOpen: cur.runOnAppOpen !== undefined ? Boolean(cur.runOnAppOpen) : def.runOnAppOpen,
+      onLogon: { ...def.onLogon, ...(cur.onLogon || {}) },
+      weekly: { ...def.weekly, ...(cur.weekly || {}) },
+    };
+  }
+
+  saveScheduleConfig(cfg) {
+    const def = this._defaultData().scheduleConfig;
+    this.data.scheduleConfig = {
+      runOnAppOpen: cfg?.runOnAppOpen !== undefined ? Boolean(cfg.runOnAppOpen) : def.runOnAppOpen,
+      onLogon: { ...def.onLogon, ...(cfg?.onLogon || {}) },
+      weekly: { ...def.weekly, ...(cfg?.weekly || {}) },
+    };
+    this._save();
+    return this.data.scheduleConfig;
+  }
+
+  addScheduleLog(entry) {
+    if (!Array.isArray(this.data.scheduleLogs)) {
+      this.data.scheduleLogs = [];
+    }
+    this.data.scheduleLogs.unshift({
+      id: Date.now().toString(36),
+      timestamp: new Date().toISOString(),
+      ...entry,
+    });
+    this.data.scheduleLogs = this.data.scheduleLogs.slice(0, 40);
+    this._save();
+  }
+
+  getScheduleLogs() {
+    return Array.isArray(this.data.scheduleLogs) ? this.data.scheduleLogs : [];
   }
 
   getAll() {

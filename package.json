@@ -1,6 +1,6 @@
 {
   "name": "safehub",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Aplicativo completo de manutenção, diagnóstico, limpeza e otimização de computadores Windows",
   "main": "electron/main.js",
   "author": "Gabriel Medeiros",

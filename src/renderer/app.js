@@ -8,6 +8,7 @@ import { renderDrivers } from './views/drivers.js';
 import { renderApps } from './views/apps.js';
 import { renderProcesses } from './views/processes.js';
 import { renderInstaller } from './views/installer.js';
+import { renderScheduler } from './views/scheduler.js';
 import { renderAbout } from './views/about.js';
 import { restoreActiveModal } from './views/executionModal.js';
 import { initUpdaterUI, triggerAutoUpdateCheck } from './views/updaterUI.js';
@@ -20,9 +21,10 @@ const VIEW_TITLES = {
   systools: 'Sistema, Usuários & Reset',
   health: 'Saúde, Histórico & Overclock',
   drivers: 'Drivers Online / Offline',
-  apps: 'Apps & Desinstalador',
+  apps: 'Apps, Atualizações & Desinstalador',
   processes: 'Processos & Restauração',
   installer: 'Instalador em Lote',
+  scheduler: 'Manutenção Programada',
   about: 'Sobre o SafeHub',
 };
 
@@ -119,6 +121,8 @@ async function navigate(viewKey) {
     await renderProcesses(viewContainer, state);
   } else if (viewKey === 'installer') {
     await renderInstaller(viewContainer, state);
+  } else if (viewKey === 'scheduler') {
+    await renderScheduler(viewContainer, state);
   } else if (viewKey === 'about') {
     await renderAbout(viewContainer, state);
   }
@@ -252,6 +256,17 @@ initStartupGate({
         triggerAutoUpdateCheck().catch(() => {});
       }, 2500);
     }
+    setTimeout(async () => {
+      try {
+        const sched = await window.apexAPI.scheduler?.getState();
+        if (sched?.due?.length) {
+          showToast(
+            `Rotina programada pendente: ${sched.due.map((d) => d.label).join(', ')}. Abra "Manutenção Programada" para executar.`,
+            'info'
+          );
+        }
+      } catch {}
+    }, 3500);
   },
 });
 

@@ -13,6 +13,7 @@ const appsService = require('./services/appsService');
 const processService = require('./services/processService');
 const installerService = require('./services/installerService');
 const updaterService = require('./services/updaterService');
+const schedulerService = require('./services/schedulerService');
 
 let mainWindow = null;
 let historyStore = null;
@@ -391,6 +392,20 @@ ipcMain.handle('apps:uninstall', async (_event, appObj) => {
   return { code: result.code, cancelled: Boolean(result.cancelled) };
 });
 
+ipcMain.handle('apps:check-updates', async () => {
+  return installerService.listOutdatedApps();
+});
+
+ipcMain.handle('apps:upgrade-one', async (_event, packageId) => {
+  const result = await installerService.upgradeWingetPackage(
+    packageId,
+    (line, stream) => sendStream('apps:log', { line, type: stream }),
+    (cancelFn) => { activeStreamCancel = cancelFn; }
+  );
+  activeStreamCancel = null;
+  return { code: result.code, cancelled: Boolean(result.cancelled) };
+});
+
 // ==================== IPC: Processes, Services & Restore Points ====================
 ipcMain.handle('proc:list', async () => {
   return processService.listRunningProcesses();
@@ -600,5 +615,42 @@ ipcMain.handle('updater:install', async () => {
 
 ipcMain.handle('updater:open-releases', async () => {
   return updaterService.openReleasesPage();
+});
+
+ipcMain.handle('system:open-github-url', async (_event, url) => {
+  if (typeof url === 'string' && url.startsWith('https://github.com/GabrielMs556/SafeHub')) {
+    await shell.openExternal(url);
+    return true;
+  }
+  return false;
+});
+
+// ==================== IPC: Scheduled Maintenance ====================
+ipcMain.handle('scheduler:get-state', async () => {
+  const userDataDir = app.getPath('userData');
+  const config = historyStore.getScheduleConfig();
+  const tasks = await schedulerService.getTasksStatus();
+  const logs = schedulerService.getCombinedLogs(userDataDir, historyStore);
+  const due = schedulerService.getDueRoutines(userDataDir, historyStore);
+  return { config, tasks, logs, due };
+});
+
+ipcMain.handle('scheduler:save-config', async (_event, cfg) => {
+  const userDataDir = app.getPath('userData');
+  const saved = historyStore.saveScheduleConfig(cfg);
+  const syncRes = await schedulerService.syncWindowsTasks(userDataDir, saved);
+  const logs = schedulerService.getCombinedLogs(userDataDir, historyStore);
+  return { ...syncRes, config: saved, logs };
+});
+
+ipcMain.handle('scheduler:run-now', async (_event, routine) => {
+  const res = await schedulerService.runRoutineNow(
+    routine,
+    historyStore,
+    (line, stream) => sendStream('scheduler:log', { line, type: stream }),
+    (cancelFn) => { activeStreamCancel = cancelFn; }
+  );
+  activeStreamCancel = null;
+  return res;
 });
 

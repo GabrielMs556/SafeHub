@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('apexAPI', {
     getOverview: () => ipcRenderer.invoke('system:overview'),
     relaunchAdmin: () => ipcRenderer.invoke('system:relaunch-admin'),
     getHistory: () => ipcRenderer.invoke('history:get-all'),
+    openGithubUrl: (url) => ipcRenderer.invoke('system:open-github-url', url),
   },
   hardware: {
     scanAll: () => ipcRenderer.invoke('hardware:scan-all'),
@@ -92,11 +93,24 @@ contextBridge.exposeInMainWorld('apexAPI', {
   apps: {
     list: () => ipcRenderer.invoke('apps:list'),
     uninstall: (appObj) => ipcRenderer.invoke('apps:uninstall', appObj),
+    checkUpdates: () => ipcRenderer.invoke('apps:check-updates'),
+    upgrade: (packageId) => ipcRenderer.invoke('apps:upgrade-one', packageId),
     cancel: () => ipcRenderer.invoke('task:cancel-active'),
     onLog: (cb) => {
       const handler = (_e, data) => cb(data);
       ipcRenderer.on('apps:log', handler);
       return () => ipcRenderer.removeListener('apps:log', handler);
+    },
+  },
+  scheduler: {
+    getState: () => ipcRenderer.invoke('scheduler:get-state'),
+    saveConfig: (cfg) => ipcRenderer.invoke('scheduler:save-config', cfg),
+    runNow: (routine) => ipcRenderer.invoke('scheduler:run-now', routine),
+    cancel: () => ipcRenderer.invoke('task:cancel-active'),
+    onLog: (cb) => {
+      const handler = (_e, data) => cb(data);
+      ipcRenderer.on('scheduler:log', handler);
+      return () => ipcRenderer.removeListener('scheduler:log', handler);
     },
   },
   processes: {

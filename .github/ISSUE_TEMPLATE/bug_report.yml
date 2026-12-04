@@ -1,0 +1,64 @@
+name: Reportar um Bug / Erro
+description: Relate um erro, travamento ou comportamento inesperado no SafeHub.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o **SafeHub**! Preencha os campos abaixo para que possamos reproduzir e corrigir o problema.
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Qual edição do SafeHub você está usando?
+      options:
+        - SafeHub Setup (Instalador .exe)
+        - SafeHub Portable (Executável direto / Pendrive)
+        - Código-fonte (npm start)
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: Versão do SafeHub
+      placeholder: "Ex.: 1.0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows_version
+    attributes:
+      label: Versão do Windows
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - Outro
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Em qual aba / módulo aconteceu?
+      placeholder: "Ex.: Instalador em Lote, Drivers, Limpeza, Processos..."
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: O que aconteceu?
+      description: Explique de forma clara qual erro apareceu e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir (opcional)
+      placeholder: |
+        1. Abri a aba...
+        2. Cliquei em...
+        3. Apareceu o erro...
+  - type: textarea
+    id: logs
+    attributes:
+      label: Print ou mensagem de erro (opcional)
+      description: Se puder, cole aqui a mensagem de erro ou arraste um print do problema.

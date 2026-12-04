@@ -398,6 +398,118 @@ async function runOfflineInstaller({ fullPath, ext }, onLine = () => {}, onSpawn
   return streamExecutable(fullPath, [], onLine, { onSpawn });
 }
 
+async function listOutdatedApps() {
+  const wg = await checkWingetStatus();
+  if (!wg.available) {
+    return { available: false, items: [], message: 'Winget não encontrado neste Windows.' };
+  }
+
+  const res = await runPs(
+    'winget upgrade --accept-source-agreements --disable-interactivity',
+    { timeoutMs: 45000 }
+  );
+  const raw = res.stdout || '';
+  if (!raw.trim()) {
+    return { available: true, items: [], message: 'Nenhuma atualização encontrada.' };
+  }
+
+  const lines = raw.split(/\r?\n/).map((l) => l.replace(/\r/g, ''));
+  const items = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const sepIdx = lines.findIndex((l, idx) => idx >= i && /^-{10,}/.test(l.trim()));
+    if (sepIdx < 0) break;
+
+    const header = sepIdx > 0 ? lines[sepIdx - 1] : '';
+    const idCol = header.search(/\bId\b/i);
+    const verCol = header.search(/\b(?:Vers[aã]o|Version)\b/i);
+    const availCol = header.search(/\b(?:Dispon[ií]vel|Available)\b/i);
+    const srcCol = header.search(/\b(?:Origem|Source)\b/i);
+    const hasCols = idCol > 0 && verCol > idCol && availCol > verCol;
+
+    let j = sepIdx + 1;
+    for (; j < lines.length; j++) {
+      const line = lines[j];
+      const trimmed = line.trim();
+      if (!trimmed) break;
+      if (/^\d+\s+(?:atualiza|upgrade)/i.test(trimmed)) break;
+      if (/^Os seguintes pacotes|^The following packages/i.test(trimmed)) break;
+
+      let name = '';
+      let id = '';
+      let version = '';
+      let available = '';
+      let source = '';
+
+      if (hasCols && line.length > verCol) {
+        name = line.slice(0, idCol).trim();
+        id = line.slice(idCol, verCol).trim();
+        version = line.slice(verCol, availCol).trim();
+        available = srcCol > availCol ? line.slice(availCol, srcCol).trim() : line.slice(availCol).trim();
+        source = srcCol > availCol ? line.slice(srcCol).trim() : '';
+      } else {
+        const cols = trimmed.split(/\s{2,}/);
+        if (cols.length >= 4) {
+          [name, id, version, available, source = ''] = cols;
+        }
+      }
+
+      if (id && available && !/^unknown$/i.test(version) && version !== available && !id.includes(' ')) {
+        items.push({
+          name: name || id,
+          id,
+          version: version || '-',
+          available,
+          source: source || 'winget',
+        });
+      }
+    }
+    i = j + 1;
+  }
+
+  // Remove duplicatas mantendo o primeiro registro por ID
+  const dedup = [];
+  const seen = new Set();
+  for (const item of items) {
+    const key = item.id.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      dedup.push(item);
+    }
+  }
+
+  return {
+    available: true,
+    items: dedup.sort((a, b) => a.name.localeCompare(b.name)),
+    message: dedup.length
+      ? `${dedup.length} aplicativo(s) com atualização disponível.`
+      : 'Todos os aplicativos monitorados pelo Winget já estão atualizados.',
+  };
+}
+
+async function upgradeWingetPackage(packageId, onLine = () => {}, onSpawn = null) {
+  const id = String(packageId || '').trim();
+  if (!id) throw new Error('ID do aplicativo inválido.');
+  const wingetExe = await resolveWingetExe();
+  onLine(`Atualizando ${id} via Winget...`, 'info');
+  return streamExecutable(
+    wingetExe,
+    [
+      'upgrade',
+      '--id',
+      id,
+      '--exact',
+      '--silent',
+      '--accept-package-agreements',
+      '--accept-source-agreements',
+      '--disable-interactivity',
+    ],
+    onLine,
+    { onSpawn }
+  );
+}
+
 module.exports = {
   getCatalog,
   getMergedCatalog,
@@ -406,6 +518,8 @@ module.exports = {
   getInstalledCatalogIds,
   searchWingetCatalog,
   installWingetPackage,
+  listOutdatedApps,
+  upgradeWingetPackage,
   scanOfflineInstallers,
   runOfflineInstaller,
 };

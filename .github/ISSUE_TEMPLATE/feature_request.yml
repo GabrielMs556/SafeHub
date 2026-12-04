@@ -1,0 +1,27 @@
+name: Sugerir Melhoria ou Novo Recurso
+description: Envie ideias de novas ferramentas, ajustes visuais ou melhorias para próximas versões do SafeHub.
+title: "[Sugestão]: "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tem alguma ideia para deixar o **SafeHub** ainda mais completo? Conte os detalhes abaixo!
+  - type: input
+    id: area
+    attributes:
+      label: Área ou módulo relacionado (opcional)
+      placeholder: "Ex.: Limpeza, Drivers, Instalador em Lote, Interface..."
+  - type: textarea
+    id: proposal
+    attributes:
+      label: O que você gostaria de adicionar ou melhorar?
+      description: Descreva sua sugestão com o máximo de detalhes possível.
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Como isso ajudaria no dia a dia?
+      placeholder: "Ex.: Facilitaria a manutenção pós-formatação porque..."
