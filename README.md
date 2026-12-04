@@ -9,18 +9,12 @@
   </p>
 
 [![release](https://img.shields.io/github/v/release/GabrielMs556/SafeHub)](https://github.com/GabrielMs556/SafeHub/releases/latest)
-[![version](https://img.shields.io/github/package-json/v/GabrielMs556/SafeHub)](https://github.com/GabrielMs556/SafeHub/releases)
 [![downloads](https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total)](https://github.com/GabrielMs556/SafeHub/releases)
 [![windows](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?logo=windows&logoColor=white)](https://github.com/GabrielMs556/SafeHub/releases/latest)
 [![license](https://img.shields.io/github/license/GabrielMs556/SafeHub)](LICENSE)
 
 <p>
-  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest">
-    <img src="https://img.shields.io/badge/Baixar_Instalador_(Setup_.exe)-10b981?style=for-the-badge" alt="Baixar Instalador" />
-  </a>
-  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest">
-    <img src="https://img.shields.io/badge/Baixar_Port%C3%A1til_(Pendrive_.exe)-0ea5e9?style=for-the-badge" alt="Baixar Portátil" />
-  </a>
+  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><img src="./artes/btn-setup.svg" alt="Baixar Instalador (Setup .exe)" height="60" /></a>&nbsp;&nbsp;<a href="https://github.com/GabrielMs556/SafeHub/releases/latest"><img src="./artes/btn-portable.svg" alt="Baixar Portátil (Pendrive .exe)" height="60" /></a>
 </p>
 
 ![SafeHub Visão Geral](./docs/screenshot.png)
@@ -88,37 +82,25 @@ Acesse a página de [**Releases**](https://github.com/GabrielMs556/SafeHub/relea
 - **`SafeHub-Setup-1.0.0.exe`**: instalador padrão no Windows com atalhos e atualização automática completa
 - **`SafeHub-Portable-1.0.0.exe`**: executável único portátil para rodar direto de um pendrive sem instalar
 
-## Compilação a partir do Código e Contribuição
+<details>
+<summary><strong>Para desenvolvedores: como rodar ou compilar o projeto a partir do código</strong></summary>
 
-As compilações oficiais são geradas para **Windows x64**.
-
-### Requisitos locais de desenvolvimento
-
-- Node.js 18+ e npm
-- Git
+Requer **Node.js 18+** e **Git** no **Windows x64**:
 
 ```powershell
-# Clonar o repositório
+# Clonar o repositório e instalar dependências
 git clone https://github.com/GabrielMs556/SafeHub.git
 cd SafeHub
-
-# Instalar dependências
 npm install
 
-# Executar em modo desenvolvimento
+# Rodar em desenvolvimento
 npm start
 
-# Gerar instalador Setup + executável Portátil em dist/
+# Gerar Setup + Portable em dist/
 npm run build
 ```
 
-Após gerar a pasta `dist/`, novas atualizações são distribuídas criando uma Release com a tag correspondente (ex.: `v1.0.1`) e anexando `SafeHub-Setup-1.0.1.exe`, `SafeHub-Setup-1.0.1.exe.blockmap`, `SafeHub-Portable-1.0.1.exe` e `latest.yml`.
-
-## Contribuidores
-
-<a href="https://github.com/GabrielMs556/SafeHub/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=GabrielMs556/SafeHub" />
-</a>
+</details>
 
 ## Licença
 

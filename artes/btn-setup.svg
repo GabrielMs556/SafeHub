@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="276" height="60" viewBox="0 0 276 60" fill="none">
+  <defs>
+    <linearGradient id="bgSetup" x1="0" y1="0" x2="276" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f2422"/>
+      <stop offset="100%" stop-color="#0b1822"/>
+    </linearGradient>
+    <linearGradient id="accentSetup" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="274" height="58" rx="13" fill="url(#bgSetup)" stroke="#10b981" stroke-opacity="0.65" stroke-width="1.5"/>
+  <rect x="12" y="11" width="38" height="38" rx="10" fill="url(#accentSetup)" fill-opacity="0.18" stroke="#10b981" stroke-opacity="0.45"/>
+  <path d="M31 21v12m0 0l-4.5-4.5M31 33l4.5-4.5M23.5 37.5h15" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="62" y="27" fill="#f1f5f9" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700">Baixar Instalador (.exe)</text>
+  <text x="62" y="44" fill="#6ee7b7" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500">Setup x64 • Atualização Automática</text>
+</svg>
