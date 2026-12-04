@@ -10,17 +10,17 @@
 
 <p align="center">
   <a href="https://github.com/GabrielMs556/SafeHub/releases/latest">
-    <img alt="Última versão do SafeHub" src="https://img.shields.io/github/v/release/GabrielMs556/SafeHub?style=flat-square&amp;label=VERS%C3%83O&amp;labelColor=252B30&amp;color=2E7D55&amp;logo=github&amp;logoColor=white" />
+    <img alt="VERSÃO" src="https://img.shields.io/github/v/release/GabrielMs556/SafeHub?style=for-the-badge&amp;label=VERS%C3%83O&amp;labelColor=075985&amp;color=0284C7&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0zIDNoOWw5IDktOSA5LTktOXoiLz48Y2lyY2xlIGN4PSI4IiBjeT0iOCIgcj0iMSIvPjwvc3ZnPg%3D%3D">
   </a>
-  <img alt="Compatível com Windows 10 e 11 de 64 bits" src="https://img.shields.io/badge/WINDOWS-10%20%2F%2011%20%C2%B7%20x64-0078D4?style=flat-square&amp;labelColor=252B30" />
   <a href="https://github.com/GabrielMs556/SafeHub/releases">
-    <img alt="Downloads das releases" src="https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total?style=flat-square&amp;label=%E2%86%93%20DOWNLOADS&amp;labelColor=252B30&amp;color=2563A6" />
+    <img alt="DOWNLOADS" src="https://img.shields.io/github/downloads/GabrielMs556/SafeHub/total?style=for-the-badge&amp;label=DOWNLOADS&amp;labelColor=991B1B&amp;color=DC2626&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0xMiAzdjEybS01LTUgNSA1IDUtNU00IDE2djRoMTZ2LTQiLz48L3N2Zz4%3D">
   </a>
   <a href="https://github.com/GabrielMs556/SafeHub/stargazers">
-    <img alt="Estrelas no GitHub" src="https://img.shields.io/github/stars/GabrielMs556/SafeHub?style=flat-square&amp;label=%E2%98%85%20ESTRELAS&amp;labelColor=252B30&amp;color=946518" />
+    <img alt="ESTRELAS" src="https://img.shields.io/github/stars/GabrielMs556/SafeHub?style=for-the-badge&amp;label=ESTRELAS&amp;labelColor=365314&amp;color=4D7C0F&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGZpbGw9IndoaXRlIiBkPSJtMTIgMiAzIDYuNSA3IDEtNSA1IDEuMiA3LTYuMi0zLjQtNi4yIDMuNCAxLjItNy01LTUgNy0xeiIvPjwvc3ZnPg%3D%3D">
   </a>
+  <img alt="WINDOWS" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-B45309?style=for-the-badge&amp;label=WINDOWS&amp;labelColor=92400E&amp;color=B45309&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIHN0cm9rZT0ibm9uZSIgZmlsbD0id2hpdGUiIGQ9Ik0yIDNoOXY4SDJ6bTExIDBoOXY4aC05ek0yIDEzaDl2OEgyem0xMSAwaDl2OGgtOXoiLz48L3N2Zz4%3D">
   <a href="./LICENSE">
-    <img alt="Licença MIT" src="https://img.shields.io/badge/%E2%9A%96%20LICEN%C3%87A-MIT-586574?style=flat-square&amp;labelColor=252B30" />
+    <img alt="LICENÇA" src="https://img.shields.io/github/license/GabrielMs556/SafeHub?style=for-the-badge&amp;label=LICEN%C3%87A&amp;labelColor=1E40AF&amp;color=2563EB&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiPjxwYXRoIGQ9Ik0xMiAzdjE3bS01IDFoMTBNMyA3bDktMiA5IDJNNSA3bC0zIDdoNnptMTQgMC0zIDdoNnoiLz48L3N2Zz4%3D">
   </a>
 </p>
 
