@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const { runPsJson, runPs } = require('./powershell');
+const { launchTool } = require('./launchTool');
 
 const CRITICAL_PROCS = new Set([
   'system', 'idle', 'smss', 'csrss', 'wininit', 'winlogon', 'services', 'lsass',
@@ -15,7 +16,7 @@ const CAUTION_PROCS = new Set([
   'msedgewebview2', 'phoneexperiencehost', 'widgets', 'textinputhost',
 ]);
 
-const SAFE_SERVICES = new Set([
+const OPTIONAL_SERVICES = new Set([
   'diagtrack', 'dmwappushservice', 'mapsbroker', 'retaildemo', 'fax',
   'xblauthmanager', 'xblgamesave', 'xboxgipsvc', 'xboxnetapisvc',
   'sysmain', 'wsearch', 'remoteregistry', 'wisvc', 'werSvc'.toLowerCase(),
@@ -23,6 +24,7 @@ const SAFE_SERVICES = new Set([
 ]);
 
 const CRITICAL_SERVICES = new Set([
+  'wuauserv', 'bits', 'securityhealthservice', 'sppsvc', 'wlansvc',
   'rpcss', 'dcomlaunch', 'rpceptmapper', 'windefend', 'sense', 'mpssvc',
   'bfe', 'dhcp', 'dnscache', 'eventlog', 'plugplay', 'power', 'lsm',
   'samss', 'schedule', 'audiosrv', 'audioendpointbuilder', 'brokerinfrastructure',
@@ -34,11 +36,11 @@ const CRITICAL_SERVICES = new Set([
 const KNOWN_SERVICE_INFO = {
   diagtrack: {
     friendlyName: 'Telemetria e Coleta de Dados Windows',
-    impact: 'Se desligar: reduz envio de dados de uso para a Microsoft. Seguro desativar.',
+    impact: 'Pode afetar a coleta de diagnóstico. A necessidade depende da configuração e das políticas do computador.',
   },
   dmwappushservice: {
     friendlyName: 'Mensagens Push de Telemetria (WAP)',
-    impact: 'Se desligar: desativa envio de relatórios push. Seguro desativar.',
+    impact: 'Pode afetar mensagens de gerenciamento do dispositivo e políticas da organização.',
   },
   mapsbroker: {
     friendlyName: 'Gerenciador de Mapas Baixados',
@@ -50,11 +52,11 @@ const KNOWN_SERVICE_INFO = {
   },
   fax: {
     friendlyName: 'Serviço de Fax',
-    impact: 'Se desligar: não afeta nada em computadores atuais.',
+    impact: 'Se desligar: os recursos de envio e recebimento de fax deixam de funcionar.',
   },
   xblauthmanager: {
     friendlyName: 'Login da Rede Xbox Live',
-    impact: 'Se desligar: jogos da Microsoft Store/Game Pass param de logar. Seguro se não joga Xbox.',
+    impact: 'Pode impedir o login de jogos e aplicativos que dependem da rede Xbox Live.',
   },
   xblgamesave: {
     friendlyName: 'Salvamento na Nuvem Xbox',
@@ -70,7 +72,7 @@ const KNOWN_SERVICE_INFO = {
   },
   sysmain: {
     friendlyName: 'Pré-carregamento de Programas (SysMain)',
-    impact: 'Se desligar: reduz uso de disco/RAM em segundo plano (recomendado desligar em SSDs).',
+    impact: 'Gerencia otimizações de carregamento. Desativar pode afetar o desempenho; ter SSD não é motivo suficiente para desligar.',
   },
   wsearch: {
     friendlyName: 'Indexador de Busca de Arquivos (Windows Search)',
@@ -118,15 +120,16 @@ const KNOWN_SERVICE_INFO = {
   },
 };
 
-function classifyProcessSafety(name, pathStr = '') {
-  const low = String(name || '').toLowerCase();
+function classifyProcessSafety(name, pathStr = '', title = '') {
+  const low = String(name || '').replace(/\.exe$/i, '').toLowerCase();
   if (CRITICAL_PROCS.has(low)) {
-    return { safety: 'critical', safetyLabel: 'Não fechar', safetyReason: 'Essencial para o Windows continuar funcionando.' };
+    return { safety: 'critical', safetyLabel: 'Processo protegido', safetyReason: 'Processo do sistema ou ambiente do SafeHub. O encerramento foi bloqueado para evitar interrupções.' };
   }
-  if (CAUTION_PROCS.has(low) || /\\windows\\system32\\/i.test(pathStr)) {
+  if (CAUTION_PROCS.has(low) || /\\windows\\/i.test(pathStr)) {
     return { safety: 'caution', safetyLabel: 'Atenção', safetyReason: 'Recurso do sistema ou driver — feche só se estiver travado.' };
   }
-  return { safety: 'safe', safetyLabel: 'Pode fechar', safetyReason: 'Programa aberto pelo usuário — pode fechar se precisar liberar RAM.' };
+  if (pathStr && title) return { safety: 'safe', safetyLabel: 'Aplicativo com janela', safetyReason: 'O encerramento forçado pode perder arquivos não salvos e interromper tarefas. Prefira fechar pela janela do programa.' };
+  return { safety: 'caution', safetyLabel: 'Impacto não identificado', safetyReason: 'Não foi possível confirmar se é um aplicativo, serviço ou dependência. Consumo de RAM não indica que possa ser encerrado.' };
 }
 
 function classifyServiceSafety(name) {
@@ -141,11 +144,11 @@ function classifyServiceSafety(name) {
       friendlyName: known ? known.friendlyName : null,
     };
   }
-  if (SAFE_SERVICES.has(low)) {
+  if (OPTIONAL_SERVICES.has(low)) {
     return {
-      safety: 'safe',
-      safetyLabel: 'Seguro desligar',
-      safetyReason: known ? known.impact : 'Recurso opcional do Windows — seguro desligar para economizar recursos.',
+      safety: 'caution',
+      safetyLabel: 'Avaliar dependências',
+      safetyReason: known ? known.impact : 'Recurso com possíveis dependências. Não há garantia de que desligá-lo seja adequado neste computador.',
       friendlyName: known ? known.friendlyName : null,
     };
   }
@@ -181,8 +184,8 @@ async function listRunningProcesses() {
   const grouped = new Map();
   for (const p of items) {
     if (!p || !p.name) continue;
-    const key = String(p.name).toLowerCase();
-    const safetyInfo = classifyProcessSafety(p.name, p.path || '');
+    const key = `${String(p.name).toLowerCase()}|${String(p.path || p.pid).toLowerCase()}`;
+    const safetyInfo = classifyProcessSafety(p.name, p.path || '', p.title || '');
     const existing = grouped.get(key);
     if (!existing) {
       grouped.set(key, {
@@ -203,6 +206,8 @@ async function listRunningProcesses() {
       existing.cpuSec = Math.round((existing.cpuSec + (Number(p.cpuSec) || 0)) * 10) / 10;
       if (!existing.title && p.title) existing.title = p.title;
       if (!existing.path && p.path) existing.path = p.path;
+      const rank = { safe: 0, caution: 1, critical: 2 };
+      if (rank[safetyInfo.safety] > rank[existing.safety]) Object.assign(existing, safetyInfo);
     }
   }
 
@@ -210,32 +215,27 @@ async function listRunningProcesses() {
 }
 
 async function killProcess(pid) {
-  const numPid = Number(pid);
-  if (!Number.isInteger(numPid) || numPid <= 4) {
-    throw new Error('PID inválido ou protegido.');
-  }
-  if (numPid === process.pid) {
-    throw new Error('Não é possível encerrar o processo principal do SafeHub por aqui.');
-  }
-  const script = `
-    $ErrorActionPreference = 'Stop'
-    Stop-Process -Id ${numPid} -Force
-    [PSCustomObject]@{ ok = $true } | ConvertTo-Json -Compress
-  `;
-  return runPsJson(script, { timeoutMs: 10000 });
+  return killProcessGroup([pid]);
 }
 
 async function killProcessGroup(pids = []) {
-  const valid = (Array.isArray(pids) ? pids : [pids])
-    .map(Number)
-    .filter((id) => Number.isInteger(id) && id > 4 && id !== process.pid);
-  if (!valid.length) {
-    throw new Error('Nenhum PID válido para encerrar.');
+  const ids = [...new Set((Array.isArray(pids) ? pids : [pids]).map(Number))];
+  if (!ids.length || ids.some(id => !Number.isInteger(id) || id <= 4 || id === process.pid)) {
+    throw new Error('PID invalido ou protegido.');
   }
+  const protectedNames = [...CRITICAL_PROCS].map(name => "'" + name.replace(/'/g, "''") + "'").join(',');
+  // Resolve and validate every target before touching any member of the group.
   const script = `
-    $ErrorActionPreference = 'SilentlyContinue'
-    Stop-Process -Id @(${valid.join(',')}) -Force
-    [PSCustomObject]@{ ok = $true; count = ${valid.length} } | ConvertTo-Json -Compress
+    $ErrorActionPreference = 'Stop'
+    $protectedNames = @(${protectedNames})
+    $targets = @(foreach ($targetId in @(${ids.join(',')})) { Get-Process -Id $targetId -ErrorAction Stop })
+    foreach ($target in $targets) {
+      if ($target.Id -le 4 -or $target.Id -eq ${process.pid} -or $protectedNames -contains $target.ProcessName.ToLowerInvariant()) {
+        throw ('Processo protegido: ' + $target.ProcessName)
+      }
+    }
+    foreach ($target in $targets) { $target | Stop-Process -Force -ErrorAction Stop }
+    [PSCustomObject]@{ ok = $true; count = $targets.Count } | ConvertTo-Json -Compress
   `;
   return runPsJson(script, { timeoutMs: 12000 });
 }
@@ -298,10 +298,13 @@ async function listServices() {
 
 async function controlService(serviceName, action, forceRisk = false) {
   const name = String(serviceName || '').trim();
-  if (!name) throw new Error('Nome do serviço inválido.');
-  if (!forceRisk && CRITICAL_SERVICES.has(name.toLowerCase()) && (action === 'stop' || action === 'disabled' || action === 'disable_stop')) {
-    throw new Error(`O serviço "${name}" é crítico para o Windows e exige confirmação de risco.`);
+  if (!name || /[*?\[\]\x00-\x1f]/.test(name)) throw new Error('Nome do serviço inválido. Selecione um serviço específico, sem curingas.');
+  const destructive = ['stop', 'disabled', 'disable_stop', 'manual'].includes(action);
+  const assessment = classifyServiceSafety(name);
+  if (destructive && assessment.safety === 'critical') {
+    throw new Error(`O serviço "${name}" é crítico para o Windows e não pode ser desligado pelo SafeHub.`);
   }
+  if (destructive && !forceRisk) throw new Error('Confirme o impacto antes de alterar este serviço.');
   const safeName = name.replace(/'/g, "''");
   let cmd = '';
   switch (action) {
@@ -309,7 +312,7 @@ async function controlService(serviceName, action, forceRisk = false) {
       cmd = `Start-Service -Name '${safeName}' -ErrorAction Stop`;
       break;
     case 'stop':
-      cmd = `Stop-Service -Name '${safeName}' -Force -ErrorAction Stop`;
+      cmd = `Stop-Service -Name '${safeName}' -ErrorAction Stop`;
       break;
     case 'auto':
       cmd = `Set-Service -Name '${safeName}' -StartupType Automatic -ErrorAction Stop`;
@@ -324,12 +327,18 @@ async function controlService(serviceName, action, forceRisk = false) {
       cmd = `Set-Service -Name '${safeName}' -StartupType Automatic -ErrorAction Stop; Start-Service -Name '${safeName}' -ErrorAction Stop`;
       break;
     case 'disable_stop':
-      cmd = `Stop-Service -Name '${safeName}' -Force -ErrorAction SilentlyContinue; Set-Service -Name '${safeName}' -StartupType Disabled -ErrorAction Stop`;
+      cmd = `Stop-Service -Name '${safeName}' -ErrorAction Stop; Set-Service -Name '${safeName}' -StartupType Disabled -ErrorAction Stop`;
       break;
     default:
       throw new Error(`Ação inválida: ${action}`);
   }
-  const res = await runPs(cmd, { timeoutMs: 20000 });
+  if (destructive) {
+    cmd = `
+      $svc = Get-Service -Name '${safeName}' -ErrorAction Stop
+      if (@($svc.DependentServices | Where-Object Status -eq 'Running').Count -gt 0) { throw 'Existem servicos dependentes em execucao. Alteracao bloqueada.' }
+    ` + cmd;
+  }
+  const res = await runPs("$ErrorActionPreference = 'Stop'\n" + cmd, { timeoutMs: 20000 });
   if (res.code !== 0) {
     const err = res.stderr || 'Falha ao controlar serviço.';
     if (/access|acesso|privilege|permiss|5/i.test(err)) {
@@ -368,12 +377,12 @@ async function listRestorePoints() {
 }
 
 function openSystemRestoreWizard() {
-  const child = spawn('rstrui.exe', [], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.unref();
-  return { launched: true };
+  return launchTool('rstrui.exe');
 }
 
 module.exports = {
+  classifyProcessSafety,
+  classifyServiceSafety,
   listRunningProcesses,
   killProcess,
   killProcessGroup,

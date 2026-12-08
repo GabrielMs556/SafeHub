@@ -302,7 +302,7 @@ export async function renderInstaller(container, state) {
         for (let i = 0; i < pkgs.length; i++) {
           modal.setStepState(i, 'running');
           const res = await window.apexAPI.installer.installOffline(pkgs[i]);
-          lastCode = res.code;
+          if (res.code !== 0 && (lastCode === 0 || lastCode === 3010 || lastCode === 1641)) lastCode = res.code;
           if (res.cancelled) {
             cancelled = true;
             modal.setStepState(i, 'cancelled');
@@ -537,7 +537,7 @@ export async function renderInstaller(container, state) {
             </button>
             ${!p.builtin ? `
               <button type="button" class="btn-edit-profile" data-prof-id="${escapeHtml(p.id)}" title="Editar apps ou nome deste perfil" style="background:transparent;border:none;border-left:1px solid var(--border-light);color:var(--text-muted);padding:7px 8px;cursor:pointer;font-size:12px;">✎</button>
-              <button type="button" class="btn-delete-profile" data-prof-id="${escapeHtml(p.id)}" data-prof-name="${escapeHtml(p.name)}" title="Excluir perfil" style="background:transparent;border:none;border-left:1px solid var(--border-light);color:#f87171;padding:7px 9px;cursor:pointer;font-size:13px;font-weight:700;">×</button>
+              <button type="button" class="btn-delete-profile" data-prof-id="${escapeHtml(p.id)}" data-prof-name="${escapeHtml(p.name)}" title="Excluir perfil" style="background:transparent;border:none;border-left:1px solid var(--border-light);color:var(--red);padding:7px 9px;cursor:pointer;font-size:13px;font-weight:700;">×</button>
             ` : ''}
           </div>
         `;
@@ -860,7 +860,7 @@ export async function renderInstaller(container, state) {
           const item = queue[i];
           modal.setStepState(i, 'running');
           const res = await window.apexAPI.installer.installWinget(item.id);
-          lastCode = res.code;
+          if (res.code !== 0 && (lastCode === 0 || lastCode === 3010 || lastCode === 1641)) lastCode = res.code;
           if (res.cancelled) {
             cancelled = true;
             modal.setStepState(i, 'cancelled');

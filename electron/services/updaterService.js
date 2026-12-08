@@ -22,6 +22,18 @@ let currentStatus = {
 };
 
 let statusListener = () => {};
+let checkPromise = null;
+
+function errorMessage(error) {
+  const raw = error?.message || 'Não foi possível verificar atualizações.';
+  if (/404|Cannot find latest\.yml|No published versions/i.test(raw)) {
+    return 'Não foi possível confirmar a versão mais recente: a publicação ou o arquivo de atualização não foi encontrado no GitHub.';
+  }
+  if (/ENOTFOUND|ECONN|ETIMEDOUT|ERR_INTERNET|ERR_NAME|network|timed? ?out/i.test(raw)) {
+    return 'Não foi possível conectar ao servidor de atualizações. Confira a internet e tente novamente.';
+  }
+  return raw;
+}
 
 function emit(patch) {
   currentStatus = {
@@ -114,19 +126,14 @@ function initUpdater(onStatus) {
       state: 'downloaded',
       availableVersion: version,
       percent: 100,
-      message: `Atualização v${version} baixada! Reiniciando para instalar...`,
+      message: `Atualização v${version} baixada e pronta para instalar.`,
     });
   });
 
   autoUpdater.on('error', (err) => {
-    const raw = err?.message || 'Erro ao verificar atualizações.';
-    // Se não houver nenhuma release publicada ainda no repositório, trata amigavelmente
-    const friendly = /404|Cannot find latest\.yml|No published versions/i.test(raw)
-      ? 'Nenhuma release publicada encontrada no GitHub ainda.'
-      : raw;
     emit({
       state: 'error',
-      message: friendly,
+      message: errorMessage(err),
     });
   });
 }
@@ -140,23 +147,36 @@ function getUpdaterInfo() {
   };
 }
 
-async function checkForUpdates() {
+function checkForUpdates() {
   initUpdater();
+  if (checkPromise) return checkPromise;
+  if (['downloading', 'downloaded'].includes(currentStatus.state)) return Promise.resolve(getUpdaterInfo());
+  emit({ state: 'checking', availableVersion: null, releaseNotes: '', percent: 0, message: 'Verificando se há uma nova versão do SafeHub...' });
   if (!app.isPackaged) {
-    return emit({
-      state: 'not-available',
-      message: `Modo desenvolvimento (v${app.getVersion()}). A auto-atualização ativa automaticamente no executável instalado (.exe).`,
-    });
+    return Promise.resolve(emit({
+      state: 'unsupported',
+      message: `Modo de desenvolvimento (v${app.getVersion()}): a versão mais recente não foi consultada. Use o aplicativo instalado para verificar automaticamente ou consulte Releases.`,
+    }));
   }
-  try {
-    await autoUpdater.checkForUpdates();
-    return getUpdaterInfo();
-  } catch (err) {
-    return emit({
-      state: 'error',
-      message: err?.message || 'Falha ao consultar atualizações no GitHub.',
-    });
-  }
+  checkPromise = (async () => {
+    let timer;
+    try {
+      const result = await Promise.race([
+        autoUpdater.checkForUpdates(),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('A verificação demorou mais de 30 segundos. Confira sua conexão e tente novamente.')), 30000); }),
+      ]);
+      if (!result && currentStatus.state === 'checking') {
+        return emit({ state: 'unsupported', message: 'A verificação automática não está disponível nesta execução. Não foi possível confirmar se o app está atualizado. Consulte Releases.' });
+      }
+      if (currentStatus.state === 'checking') {
+        return emit({ state: 'error', message: 'O servidor não retornou um resultado de atualização. Tente novamente.' });
+      }
+      return getUpdaterInfo();
+    } catch (error) {
+      return emit({ state: 'error', message: errorMessage(error) });
+    } finally { clearTimeout(timer); }
+  })().finally(() => { checkPromise = null; });
+  return checkPromise;
 }
 
 async function downloadUpdate() {
@@ -184,7 +204,7 @@ async function downloadUpdate() {
 }
 
 function quitAndInstallUpdate() {
-  if (!app.isPackaged) return false;
+  if (!app.isPackaged || currentStatus.state !== 'downloaded' || currentStatus.isPortable) return false;
   setImmediate(() => {
     autoUpdater.quitAndInstall(false, true);
   });

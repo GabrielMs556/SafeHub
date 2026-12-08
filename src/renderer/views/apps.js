@@ -14,7 +14,7 @@ export async function renderApps(container, state) {
     <div class="page-header">
       <div>
         <h2>Apps, Atualizações &amp; Desinstalador</h2>
-        <p>Desinstale programas sem risco ou verifique atualizações disponíveis para os apps já instalados no seu PC.</p>
+        <p>Revise os programas instalados ou verifique atualizações disponíveis para os apps já instalados no seu PC.</p>
       </div>
       <div class="header-actions" id="apps-uninstall-actions">
         <button class="btn btn-secondary" id="btn-apps-refresh">Atualizar Lista</button>
@@ -34,6 +34,7 @@ export async function renderApps(container, state) {
     </div>
 
     <div id="apps-tab-uninstall">
+      <div class="alert alert-info">O uso detectado e o cuidado com a remoção são informações diferentes. Registros de uso são parciais: uso não identificado não significa que o app pode ser removido. Confira o motivo de cada etiqueta.</div>
       <div class="card" style="margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
           <input id="apps-search" type="text" placeholder="Buscar aplicativo pelo nome..." style="flex:1;min-width:240px;max-width:420px;padding:8px 12px;border-radius:8px;border:1px solid var(--border-light);background:var(--bg-input);color:var(--text-main);font-size:13px;" />
@@ -41,11 +42,10 @@ export async function renderApps(container, state) {
         </div>
         <div id="apps-filter-pills" class="users-filter-bar" style="margin-bottom:0;">
           <button type="button" class="btn btn-sm user-filter-btn active" data-filter="all">Todos (0)</button>
-          <button type="button" class="btn btn-sm user-filter-btn" data-filter="safe">Pode apagar (0)</button>
-          <button type="button" class="btn btn-sm user-filter-btn" data-filter="unused">Sem uso recente (0)</button>
-          <button type="button" class="btn btn-sm user-filter-btn" data-filter="frequent">Usa muito (0)</button>
+          <button type="button" class="btn btn-sm user-filter-btn" data-filter="unknown">Uso não identificado (0)</button>
+          <button type="button" class="btn btn-sm user-filter-btn" data-filter="recent">Uso detectado (0)</button>
           <button type="button" class="btn btn-sm user-filter-btn" data-filter="caution">Atenção (0)</button>
-          <button type="button" class="btn btn-sm user-filter-btn" data-filter="critical">Protegidos do Windows (0)</button>
+          <button type="button" class="btn btn-sm user-filter-btn" data-filter="critical">Componentes protegidos (0)</button>
         </div>
       </div>
 
@@ -90,15 +90,14 @@ export async function renderApps(container, state) {
   }
 
   function safetyBadge(a) {
-    if (a.safety === 'safe') return `<span class="badge badge-green">${escapeHtml(a.safetyLabel)}</span>`;
+    if (a.safety === 'safe') return `<span class="badge badge-gray">${escapeHtml(a.safetyLabel)}</span>`;
     if (a.safety === 'caution') return `<span class="badge badge-amber">${escapeHtml(a.safetyLabel)}</span>`;
     return `<span class="badge badge-red">${escapeHtml(a.safetyLabel)}</span>`;
   }
 
   function usageBadge(a) {
-    if (a.usage === 'frequent') return `<span class="badge badge-blue">${escapeHtml(a.usageLabel)}</span>`;
-    if (a.usage === 'occasional') return `<span class="badge badge-gray">${escapeHtml(a.usageLabel)}</span>`;
-    return `<span class="badge badge-gray" style="opacity:0.75;">${escapeHtml(a.usageLabel)}</span>`;
+    const color = ['running', 'recent'].includes(a.usage) ? 'badge-blue' : 'badge-gray';
+    return `<span class="badge ${color}" title="${escapeHtml(a.usageReason || '')}">${escapeHtml(a.usageLabel)}</span>`;
   }
 
   function draw() {
@@ -108,9 +107,8 @@ export async function renderApps(container, state) {
     const visibleBase = apps.filter((a) => !a.nonRemovable);
     const counts = {
       all: visibleBase.length,
-      safe: visibleBase.filter((a) => a.safety === 'safe').length,
-      unused: visibleBase.filter((a) => a.safety !== 'critical' && a.usage === 'unused').length,
-      frequent: visibleBase.filter((a) => a.usage === 'frequent').length,
+      unknown: visibleBase.filter((a) => a.safety !== 'critical' && a.usage === 'unknown').length,
+      recent: visibleBase.filter((a) => ['recent', 'running'].includes(a.usage)).length,
       caution: visibleBase.filter((a) => a.safety === 'caution').length,
       critical: apps.filter((a) => a.safety === 'critical').length,
     };
@@ -119,11 +117,10 @@ export async function renderApps(container, state) {
       const f = btn.dataset.filter;
       btn.classList.toggle('active', f === activeFilter);
       if (f === 'all') btn.textContent = `Todos (${counts.all})`;
-      else if (f === 'safe') btn.textContent = `Pode apagar (${counts.safe})`;
-      else if (f === 'unused') btn.textContent = `Sem uso recente (${counts.unused})`;
-      else if (f === 'frequent') btn.textContent = `Usa muito (${counts.frequent})`;
+      else if (f === 'unknown') btn.textContent = `Uso não identificado (${counts.unknown})`;
+      else if (f === 'recent') btn.textContent = `Uso detectado (${counts.recent})`;
       else if (f === 'caution') btn.textContent = `Atenção (${counts.caution})`;
-      else if (f === 'critical') btn.textContent = `Protegidos do Windows (${counts.critical})`;
+      else if (f === 'critical') btn.textContent = `Componentes protegidos (${counts.critical})`;
     });
 
     const filtered = apps.filter((a) => {
@@ -131,9 +128,8 @@ export async function renderApps(container, state) {
         if (a.safety !== 'critical') return false;
       } else {
         if (a.nonRemovable) return false;
-        if (activeFilter === 'safe' && a.safety !== 'safe') return false;
-        if (activeFilter === 'unused' && !(a.safety !== 'critical' && a.usage === 'unused')) return false;
-        if (activeFilter === 'frequent' && a.usage !== 'frequent') return false;
+        if (activeFilter === 'unknown' && !(a.safety !== 'critical' && a.usage === 'unknown')) return false;
+        if (activeFilter === 'recent' && !['recent', 'running'].includes(a.usage)) return false;
         if (activeFilter === 'caution' && a.safety !== 'caution') return false;
       }
 
@@ -144,7 +140,7 @@ export async function renderApps(container, state) {
       return true;
     });
 
-    statsEl.textContent = `Mostrando ${filtered.length} aplicativo(s) • Verde = Pode apagar • Amarelo = Atenção • Vermelho = Não apagar`;
+    statsEl.textContent = `Mostrando ${filtered.length} aplicativo(s) • Etiquetas indicam evidências e cuidados; não são recomendações de remoção`;
 
     if (!filtered.length) {
       listEl.innerHTML = `<div class="card stat-sub">Nenhum aplicativo encontrado para esse filtro.</div>`;
@@ -168,11 +164,11 @@ export async function renderApps(container, state) {
               ${escapeHtml(a.safetyReason)} • ${originLabel} • v${escapeHtml(a.version || '-')}
               ${a.publisher ? ` • ${escapeHtml(a.publisher)}` : ''}
               ${a.sizeBytes > 0 ? ` • ${formatBytes(a.sizeBytes)}` : ''}
-              ${a.lastUsed ? ` • Último uso: ${escapeHtml(a.lastUsed)}` : ''}
+              ${a.lastUsed ? ` • Registro de uso: ${escapeHtml(a.lastUsed)}` : ''}
             </div>
           </div>
-          <button type="button" class="btn ${isCrit ? 'btn-ghost' : 'btn-danger'} btn-sm btn-uninstall-one" data-id="${escapeHtml(a.id)}">
-            ${a.type === 'uwp' ? 'Forçar Remoção' : 'Desinstalar'}
+          <button type="button" class="btn ${isCrit ? 'btn-ghost' : 'btn-danger'} btn-sm btn-uninstall-one" data-id="${escapeHtml(a.id)}" ${isCrit ? 'disabled title="Componente protegido ou dependência"' : ''}>
+            ${isCrit ? 'Protegido' : 'Desinstalar'}
           </button>
         </div>
       `;
@@ -190,10 +186,7 @@ export async function renderApps(container, state) {
       btn.addEventListener('click', () => {
         const target = apps.find((x) => x.id === btn.dataset.id);
         if (!target) return;
-        if (target.safety === 'critical') {
-          const ok = window.confirm(`ATENÇÃO: "${target.name}" é marcado como CRÍTICO do sistema (${target.safetyReason}). Tem certeza absoluta que deseja tentar remover mesmo assim?`);
-          if (!ok) return;
-        }
+        if (target.safety === 'critical') return;
         runUninstallQueue([target]);
       });
     });
@@ -203,6 +196,12 @@ export async function renderApps(container, state) {
 
   async function runUninstallQueue(queue) {
     if (!queue.length) return;
+    if (queue.some(item => item.safety === 'critical')) {
+      showToast('A seleção inclui um componente protegido. Atualize a lista.', 'error');
+      return;
+    }
+    const names = queue.map(item => item.name).join('\n');
+    if (!window.confirm('Desinstalar estes aplicativos?\n\n' + names + '\n\nAs etiquetas não garantem remoção segura. Confira se você precisa deles e salve seus arquivos. Pacotes da Store serão removidos somente para o usuário atual.')) return;
     if (hasActiveBackgroundTask()) {
       showToast('Já existe uma tarefa em andamento na barra superior.', 'info');
       return;
@@ -211,7 +210,7 @@ export async function renderApps(container, state) {
     const isBatch = queue.length > 1;
     const modal = openExecutionModal({
       title: isBatch ? `Removendo ${queue.length} Aplicativos` : `Removendo ${queue[0].name}`,
-      description: 'Executando desinstalação / remoção forçada de pacotes.',
+      description: 'Revalidando os aplicativos e executando os desinstaladores. Pacotes da Store: somente usuário atual.',
       estimate: isBatch ? `~${queue.length * 10} seg` : '~10–30 seg',
       steps: isBatch ? queue.map((a) => ({ id: a.id, title: a.name, estimate: '~10 seg' })) : null,
       onCancel: () => window.apexAPI.apps.cancel(),
@@ -226,7 +225,7 @@ export async function renderApps(container, state) {
         const item = queue[i];
         if (isBatch) modal.setStepState(i, 'running');
         const res = await window.apexAPI.apps.uninstall(item);
-        lastCode = res.code;
+        if (res.code !== 0 && (lastCode === 0 || lastCode === 3010 || lastCode === 1641)) lastCode = res.code;
         if (res.cancelled) {
           cancelled = true;
           if (isBatch) modal.setStepState(i, 'cancelled');
@@ -379,7 +378,7 @@ export async function renderApps(container, state) {
         const item = queue[i];
         modal.setStepState(i, 'running');
         const res = await window.apexAPI.apps.upgrade(item.id);
-        lastCode = res.code;
+        if (res.code !== 0 && (lastCode === 0 || lastCode === 3010 || lastCode === 1641)) lastCode = res.code;
         if (res.cancelled) {
           cancelled = true;
           modal.setStepState(i, 'cancelled');

@@ -185,9 +185,10 @@ async function getInstalledCatalogIds(catalogList = CATALOG_APPS) {
 }
 
 async function searchWingetCatalog(query) {
-  const clean = String(query || '').trim().replace(/["'`]/g, '');
+  const clean = String(query || '').trim().slice(0, 200).replace(/'/g, "''");
   if (!clean) return [];
-  const res = await runPs(`winget search "${clean}" --accept-source-agreements --disable-interactivity`, { timeoutMs: 25000 });
+  const res = await runPs(`winget search '${clean}' --accept-source-agreements --disable-interactivity`, { timeoutMs: 25000 });
+  if (res.code !== 0) throw new Error(res.stderr || 'Não foi possível consultar o catálogo WinGet. Confira a conexão e tente novamente.');
   if (!res.stdout) return [];
 
   const lines = res.stdout.split(/\r?\n/).map((l) => l.trimEnd()).filter(Boolean);
@@ -355,7 +356,7 @@ foreach ($p in $paths) {
 $out | ConvertTo-Json -Compress
 `;
     const metaRows = await runPsJson(psScript, { timeoutMs: 20000 }).catch(() => []);
-    for (const row of metaRows) {
+    for (const row of (Array.isArray(metaRows) ? metaRows : metaRows ? [metaRows] : [])) {
       if (row && row.FullPath) metaMap.set(row.FullPath.toLowerCase(), row);
     }
   }
@@ -389,7 +390,8 @@ async function runOfflineInstaller({ fullPath, ext }, onLine = () => {}, onSpawn
   if (!fullPath || !fs.existsSync(fullPath)) {
     throw new Error('Instalador não encontrado.');
   }
-  const lower = (ext || path.extname(fullPath)).toLowerCase();
+  const lower = path.extname(fullPath).toLowerCase();
+  if (!['.exe', '.msi'].includes(lower) || !fs.statSync(fullPath).isFile()) throw new Error('Selecione um instalador EXE ou MSI válido.');
   if (lower === '.msi') {
     onLine(`Executando instalador MSI: ${fullPath}`, 'info');
     return streamExecutable('msiexec.exe', ['/i', fullPath, '/passive', '/norestart'], onLine, { onSpawn });

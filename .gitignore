@@ -1,4 +1,8 @@
 node_modules/
+vendor/clamav/
+vendor/cache/
+tests/desktop-drop-result.json
+tests/.desktop-drop/
 dist/
 out/
 build/

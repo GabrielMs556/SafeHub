@@ -20,7 +20,7 @@
 </p>
 
 <p>
-  <a href="https://github.com/GabrielMs556/SafeHub/releases/download/v1.0.2/SafeHub-Setup-1.0.2.exe"><img src="./artes/btn-setup.svg" alt="Baixar Instalador (Setup .exe)" height="60" /></a>&nbsp;&nbsp;<a href="https://github.com/GabrielMs556/SafeHub/releases/download/v1.0.2/SafeHub-Portable-1.0.2.exe"><img src="./artes/btn-portable.svg" alt="Baixar Portátil (Pendrive .exe)" height="60" /></a>
+  <a href="https://github.com/GabrielMs556/SafeHub/releases/latest/download/SafeHub-Setup.exe"><img src="./artes/btn-setup.svg" alt="Baixar Instalador (Setup .exe)" height="60" /></a>&nbsp;&nbsp;<a href="https://github.com/GabrielMs556/SafeHub/releases/latest/download/SafeHub-Portable.exe"><img src="./artes/btn-portable.svg" alt="Baixar Portátil (Pendrive .exe)" height="60" /></a>
 </p>
 
 ![SafeHub Visão Geral](./docs/screenshot.png)
@@ -68,15 +68,15 @@ Antes de aplicar alterações, o SafeHub oferece opções de backup dos drivers 
 
 ### Aplicativos, processos e serviços
 
-- **Desinstalação.** Consulte aplicativos Win32, pacotes da Microsoft Store e programas identificados pelo WinGet. O catálogo exibe estimativas de uso, oferece remoção forçada e classifica os itens como **Pode Remover**, **Atenção** ou **Crítico**.
+- **Desinstalação.** Consulte aplicativos Win32 e pacotes da Microsoft Store. O catálogo apresenta sinais de uso e avisos de impacto; componentes protegidos têm a remoção bloqueada. Uso frequente ou baixo consumo não significam que um aplicativo possa ser removido sem consequências.
 - **Atualização de apps do PC.** Verifique automaticamente quais aplicativos instalados têm versão mais recente disponível pelo WinGet e atualize individualmente ou em lote.
 - **Processos.** Visualize as instâncias de um mesmo aplicativo em grupo para identificar, por exemplo, os vários processos de um navegador.
 - **Serviços e restauração.** Filtre os serviços do Windows por nível de risco e acesse o gerenciador de pontos de restauração antes de alterar a configuração do sistema.
 
 ### Manutenção programada
 
-- **Ao ligar o PC.** Programe uma rotina leve de limpeza de arquivos temporários, checagem rápida do sistema (`DISM /CheckHealth`) e verificação rápida do Microsoft Defender sempre que entrar no Windows.
-- **Verificação periódica (7 dias).** Configure limpezas completas, verificação profunda de arquivos corrompidos (`DISM` + `sfc /scannow`), varredura completa do Defender e snapshot automático de saúde no intervalo desejado.
+- **Ao ligar o PC e periodicamente.** Configure rotinas de manutenção. As tarefas do Windows usam permissões padrão; reparos administrativos devem ser iniciados pelo SafeHub elevado. Resultados indisponíveis ou incompletos aparecem como avisos. Backups importados mantêm as rotinas desativadas até você ativá-las.
+- **Verificação independente.** O ClamAV incluído analisa arquivos e pastas sob demanda, inclusive com outro antivírus instalado. Baixe as definições ou importe uma base do PC/pendrive. Há fila de arquivos, resultados individuais e exceções por hash; nenhuma detecção é apagada automaticamente pelo SafeHub.
 - **Rotinas personalizadas.** Crie suas próprias rotinas escolhendo exatamente os dias da semana (ex.: segunda, quarta e sexta), o intervalo em dias (ex.: a cada 4 dias), o horário e quais automações rodar pelo Agendador de Tarefas do Windows.
 
 ### Instalação em lote e pós-formatação

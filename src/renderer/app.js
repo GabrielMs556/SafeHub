@@ -3,6 +3,7 @@ import { renderDashboard } from './views/dashboard.js';
 import { renderHardware } from './views/hardware.js';
 import { renderCleaner } from './views/cleaner.js';
 import { renderSystemTools } from './views/systemTools.js';
+import { renderPowershell } from './views/powershell.js';
 import { renderHealth } from './views/health.js';
 import { renderDrivers } from './views/drivers.js';
 import { renderApps } from './views/apps.js';
@@ -14,11 +15,17 @@ import { restoreActiveModal } from './views/executionModal.js';
 import { initUpdaterUI, triggerAutoUpdateCheck } from './views/updaterUI.js';
 import { showToast } from './utils.js';
 
+// Only dedicated drop areas handle files; elsewhere, prevent Chromium from opening them.
+for (const eventName of ['dragover', 'drop']) document.addEventListener(eventName, event => {
+  if (Array.from(event.dataTransfer?.types || []).includes('Files')) event.preventDefault();
+});
+
 const VIEW_TITLES = {
   dashboard: 'Visão Geral',
   cleaner: 'Limpeza, Reparo & Segurança',
   hardware: 'Peças do PC (Hardware)',
   systools: 'Sistema, Usuários & Reset',
+  powershell: 'Comandos Powershell',
   health: 'Saúde, Histórico & Overclock',
   drivers: 'Drivers Online / Offline',
   apps: 'Apps, Atualizações & Desinstalador',
@@ -111,6 +118,8 @@ async function navigate(viewKey) {
     await renderCleaner(viewContainer, state);
   } else if (viewKey === 'systools') {
     await renderSystemTools(viewContainer, state);
+  } else if (viewKey === 'powershell') {
+    await renderPowershell(viewContainer);
   } else if (viewKey === 'health') {
     await renderHealth(viewContainer, state);
   } else if (viewKey === 'drivers') {
@@ -206,7 +215,10 @@ if (introOverlay) {
     setTimeout(() => startHeavyPreloads(), 1400);
     setTimeout(() => introOverlay.classList.add('darken'), 3500);
     setTimeout(() => introOverlay.classList.add('fade-out'), 4000);
-    setTimeout(() => introOverlay.remove(), 4500);
+    setTimeout(() => {
+      introOverlay.remove();
+      document.body.classList.remove('intro-active');
+    }, 4500);
   };
 
   const launchIntroWhenVisible = () => {
@@ -238,6 +250,7 @@ if (introOverlay) {
   // Fallback amplo apenas se o evento de janela não chegar
   setTimeout(launchIntroWhenVisible, 6000);
 } else {
+  document.body.classList.remove('intro-active');
   startHeavyPreloads();
 }
 

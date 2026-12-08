@@ -1,6 +1,6 @@
 {
   "name": "safehub",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Aplicativo completo de manutenção, diagnóstico, limpeza e otimização de computadores Windows",
   "main": "electron/main.js",
   "author": "Gabriel Medeiros",
@@ -10,6 +10,9 @@
   },
   "homepage": "https://github.com/GabrielMs556/SafeHub",
   "scripts": {
+    "test": "node --test tests/*.test.js",
+    "test:electron": "electron tests/electronSmoke.cjs",
+    "prepare:clamav": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-clamav.ps1",
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder --win",
@@ -27,13 +30,43 @@
   ],
   "license": "MIT",
   "devDependencies": {
-    "electron": "^35.0.0",
+    "rimraf": "file:tools/temp-rimraf-compat",
+    "electron": "^45.6.1",
     "electron-builder": "^26.18.0"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
+  "engines": { "node": ">=22.12.0" },
+  "overrides": {
+    "@electron/asar": "4.3.4",
+    "glob": "14.0.6",
+    "minimatch@>=7.0.0": "11.0.12",
+    "tar": "8.1.5",
+    "rimraf": "$rimraf"
+  },
   "build": {
+    "asarUnpack": [
+      "electron/services/nativeDropSurface.cs",
+      "electron/services/nativeDropSurface.ps1"
+    ],
+    "beforePack": "scripts/before-pack.js",
+    "extraResources": [
+      {
+        "from": "vendor/clamav/clamav-1.5.5.win.x64",
+        "to": "clamav",
+        "filter": [
+          "**/*",
+          "!**/*.pdb",
+          "!**/*.lib",
+          "!include/**/*"
+        ]
+      },
+      {
+        "from": "vendor/clamav/clamav-1.5.5.tar.gz",
+        "to": "clamav/clamav-1.5.5.tar.gz"
+      }
+    ],
     "appId": "com.safehub.app",
     "productName": "SafeHub",
     "copyright": "Copyright © 2026 Gabriel Medeiros",
@@ -45,6 +78,7 @@
       "src/**/*",
       "artes/icone_app.ico",
       "artes/icone_app.png",
+      "artes/loading.svg",
       "artes/SafeHub-Intro-Cinema.html",
       "package.json"
     ],

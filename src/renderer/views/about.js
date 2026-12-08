@@ -1,5 +1,6 @@
 import { escapeHtml, showToast } from '../utils.js';
-import { onUpdaterChange, getLatestUpdaterStatus, triggerAutoUpdateCheck } from './updaterUI.js';
+import { getLatestUpdaterStatus } from './updaterUI.js';
+import { bindAboutUpdater } from './aboutUpdater.js';
 
 export async function renderAbout(container, state) {
   const modeLabel = state.isOnline ? 'Modo Online (Internet Ativa)' : 'Modo Offline (100% Local)';
@@ -45,7 +46,7 @@ export async function renderAbout(container, state) {
         <div class="queue-toolbar">
           <div>
             <div style="font-weight:700;font-size:14.5px;">Atualizações Automáticas &amp; GitHub</div>
-            <div class="stat-sub" id="about-upd-status">
+            <div class="stat-sub" id="about-upd-status" role="status" aria-live="polite" aria-atomic="true">
               ${escapeHtml(initialUpd?.message || `Versão atual: v${curVersion}. No Modo Online, o SafeHub verifica novas versões automaticamente.`)}
             </div>
           </div>
@@ -279,8 +280,6 @@ export async function renderAbout(container, state) {
     backdrop.querySelector('#fb-title')?.focus();
   }
 
-  const statusEl = document.getElementById('about-upd-status');
-  const btnCheck = document.getElementById('btn-about-check-upd');
   const btnOpenGh = document.getElementById('btn-about-open-gh');
 
   document.getElementById('btn-open-feedback-modal')?.addEventListener('click', openFeedbackModal);
@@ -297,7 +296,7 @@ export async function renderAbout(container, state) {
   document.getElementById('btn-import-backup')?.addEventListener('click', async () => {
     try {
       const res = await window.apexAPI.system.importBackup();
-      if (!res?.canceled) showToast('Backup importado! Perfis e rotinas atualizados.', 'success');
+      if (!res?.canceled) showToast('Backup importado! Por segurança, as rotinas ficaram desativadas. Ative as desejadas em Manutenção Programada.', 'success');
     } catch (err) {
       showToast(`Erro ao importar backup: ${err.message}`, 'error');
     }
@@ -307,21 +306,5 @@ export async function renderAbout(container, state) {
     window.apexAPI.updater?.openReleases();
   });
 
-  btnCheck?.addEventListener('click', async () => {
-    btnCheck.disabled = true;
-    btnCheck.textContent = 'Verificando...';
-    await triggerAutoUpdateCheck({ manual: true });
-    btnCheck.disabled = false;
-    btnCheck.textContent = 'Verificar Atualizações';
-  });
-
-  const unsub = onUpdaterChange((s) => {
-    if (!document.body.contains(statusEl)) {
-      unsub();
-      return;
-    }
-    if (s?.message) {
-      statusEl.textContent = s.message;
-    }
-  });
+  bindAboutUpdater(container, { isOnline: state.isOnline, initialStatus: initialUpd });
 }

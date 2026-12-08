@@ -89,7 +89,7 @@ export async function renderDrivers(container, state) {
         close();
         proceedFn();
       } catch (err) {
-        msgEl.style.color = '#fcd34d';
+        msgEl.style.color = 'var(--warning-text)';
         msgEl.textContent = `${err.message} Você pode clicar em "Pular e Instalar Direto" se preferir continuar.`;
         btnCreate.disabled = false;
         btnSkip.disabled = false;
@@ -465,7 +465,7 @@ export async function renderDrivers(container, state) {
           for (let i = 0; i < pkgs.length; i++) {
             if (isBatch) modal.setStepState(i, 'running');
             const res = await window.apexAPI.drivers.installOffline(pkgs[i]);
-            lastCode = res.code;
+            if (res.code !== 0 && (lastCode === 0 || lastCode === 3010 || lastCode === 1641)) lastCode = res.code;
             if (res.cancelled) {
               cancelled = true;
               if (isBatch) modal.setStepState(i, 'cancelled');

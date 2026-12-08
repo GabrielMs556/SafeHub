@@ -34,19 +34,19 @@ export async function renderProcesses(container, state) {
   });
 
   function safetyBadge(item) {
-    if (item.safety === 'safe') return `<span class="badge badge-green">${escapeHtml(item.safetyLabel)}</span>`;
+    if (item.safety === 'safe') return `<span class="badge badge-gray">${escapeHtml(item.safetyLabel)}</span>`;
     if (item.safety === 'caution') return `<span class="badge badge-amber">${escapeHtml(item.safetyLabel)}</span>`;
     return `<span class="badge badge-red">${escapeHtml(item.safetyLabel)}</span>`;
   }
 
   async function renderProcsTab() {
-    let activeFilter = 'safe';
+    let activeFilter = 'all';
     let procs = [];
 
     body.innerHTML = `
       <div class="alert alert-info">
         <div>
-          <strong>Como funciona esta aba:</strong> Aqui aparecem os programas que estão <strong>abertos agora</strong> usando memória RAM. Se você fechar algum programa por aqui, ele fecha na hora (mas abre normalmente de novo quando você clicar nele).
+          <strong>Como funciona esta aba:</strong> Aqui aparecem os programas que estão <strong>abertos agora</strong> usando memória RAM. Encerrar por aqui força o fechamento e pode perder arquivos não salvos ou interromper tarefas. Prefira fechar pela janela do aplicativo.
         </div>
       </div>
 
@@ -61,9 +61,9 @@ export async function renderProcesses(container, state) {
         </div>
 
         <div id="proc-filter-pills" class="users-filter-bar" style="margin-bottom:0;">
-          <button type="button" class="btn btn-sm user-filter-btn active" data-filter="safe">Programas do Usuário (0)</button>
+          <button type="button" class="btn btn-sm user-filter-btn" data-filter="safe">Aplicativos com janela (0)</button>
           <button type="button" class="btn btn-sm user-filter-btn" data-filter="caution">Atenção / Sistema (0)</button>
-          <button type="button" class="btn btn-sm user-filter-btn" data-filter="critical">Essenciais — Não fechar (0)</button>
+          <button type="button" class="btn btn-sm user-filter-btn" data-filter="critical">Processos protegidos (0)</button>
           <button type="button" class="btn btn-sm user-filter-btn" data-filter="all">Todos (0)</button>
         </div>
       </div>
@@ -88,9 +88,9 @@ export async function renderProcesses(container, state) {
       pillsEl.querySelectorAll('.user-filter-btn').forEach((b) => {
         const f = b.dataset.filter;
         b.classList.toggle('active', f === activeFilter);
-        if (f === 'safe') b.textContent = `Programas do Usuário (${counts.safe})`;
+        if (f === 'safe') b.textContent = `Aplicativos com janela (${counts.safe})`;
         else if (f === 'caution') b.textContent = `Atenção / Sistema (${counts.caution})`;
-        else if (f === 'critical') b.textContent = `Essenciais — Não fechar (${counts.critical})`;
+        else if (f === 'critical') b.textContent = `Processos protegidos (${counts.critical})`;
         else b.textContent = `Todos (${counts.all})`;
       });
 
@@ -118,8 +118,8 @@ export async function renderProcesses(container, state) {
                 ${p.title ? `Janela: "${escapeHtml(p.title)}" • ` : ''}${escapeHtml(p.safetyReason)}
               </div>
             </div>
-            <button type="button" class="btn ${p.safety === 'critical' ? 'btn-ghost' : 'btn-danger'} btn-sm btn-kill-proc" data-pids="${pidsAttr}" data-name="${escapeHtml(p.name)}" data-count="${p.processCount || 1}" data-safety="${p.safety}">
-              Fechar Agora
+            <button type="button" class="btn ${p.safety === 'critical' ? 'btn-ghost' : 'btn-danger'} btn-sm btn-kill-proc" data-pids="${pidsAttr}" data-name="${escapeHtml(p.name)}" data-count="${p.processCount || 1}" data-safety="${p.safety}" ${p.safety === 'critical' ? 'disabled title="Processo protegido"' : ''}>
+              ${p.safety === 'critical' ? 'Protegido' : 'Encerrar processo'}
             </button>
           </div>
         `;
@@ -132,13 +132,8 @@ export async function renderProcesses(container, state) {
           const pname = btn.dataset.name;
           const cnt = Number(btn.dataset.count) || 1;
           const safety = btn.dataset.safety;
-          if (safety === 'critical') {
-            const ok = window.confirm(`PERIGO: "${pname}" é essencial para o Windows. Fechá-lo pode travar ou reiniciar o computador. Tem certeza que deseja continuar?`);
-            if (!ok) return;
-          } else if (safety === 'caution') {
-            const ok = window.confirm(`"${pname}" é um componente do Windows ou driver. Deseja realmente fechar agora?`);
-            if (!ok) return;
-          }
+          if (safety === 'critical') return;
+          if (!window.confirm(`Encerrar ${pname} (${cnt} processo(s))?\n\nO encerramento forçado pode perder arquivos não salvos e interromper outras tarefas. Prefira fechar pela janela do programa.`)) return;
           btn.disabled = true;
           try {
             await window.apexAPI.processes.killGroup(pids);
@@ -192,14 +187,14 @@ export async function renderProcesses(container, state) {
   }
 
   async function renderServicesTab() {
-    let activeFilter = 'safe';
+    let activeFilter = 'all';
     let services = [];
     const selectedSvc = new Set();
 
     body.innerHTML = `
       <div class="alert alert-info">
         <div>
-          <strong>Como funciona esta aba:</strong> Aqui ficam os <strong>recursos escondidos do Windows</strong>. No filtro <strong>Seguros p/ Desligar</strong> você pode marcar todos sem medo; nos outros filtros também é possível selecionar tudo, mas <strong>por sua conta e risco</strong>.
+          <strong>Serviços do Windows:</strong> o impacto depende dos programas, dispositivos e políticas do computador. Nenhuma etiqueta garante que seja seguro desligar. Serviços protegidos e dependências ativas não serão desligados pelo SafeHub.
         </div>
         <button type="button" id="btn-svc-quick-rp" class="btn btn-secondary btn-sm">Criar Ponto de Restauração Antes</button>
       </div>
@@ -216,9 +211,8 @@ export async function renderProcesses(container, state) {
           </div>
         </div>
         <div id="svc-filter-pills" class="users-filter-bar" style="margin-bottom:0;">
-          <button type="button" class="btn btn-sm user-filter-btn active" data-filter="safe">Seguros p/ Desligar (0)</button>
           <button type="button" class="btn btn-sm user-filter-btn" data-filter="caution">Depende do seu Uso (0)</button>
-          <button type="button" class="btn btn-sm user-filter-btn" data-filter="critical">Essenciais — Por sua conta (0)</button>
+          <button type="button" class="btn btn-sm user-filter-btn" data-filter="critical">Serviços protegidos (0)</button>
           <button type="button" class="btn btn-sm user-filter-btn" data-filter="all">Todos (0)</button>
         </div>
       </div>
@@ -269,7 +263,6 @@ export async function renderProcesses(container, state) {
     function draw() {
       const q = searchEl.value.trim().toLowerCase();
       const counts = {
-        safe: services.filter((s) => s.safety === 'safe').length,
         caution: services.filter((s) => s.safety === 'caution').length,
         critical: services.filter((s) => s.safety === 'critical').length,
         all: services.length,
@@ -278,9 +271,8 @@ export async function renderProcesses(container, state) {
       pillsEl.querySelectorAll('.user-filter-btn').forEach((b) => {
         const f = b.dataset.filter;
         b.classList.toggle('active', f === activeFilter);
-        if (f === 'safe') b.textContent = `Seguros p/ Desligar (${counts.safe})`;
-        else if (f === 'caution') b.textContent = `Depende do seu Uso (${counts.caution})`;
-        else if (f === 'critical') b.textContent = `Essenciais — Por sua conta (${counts.critical})`;
+        if (f === 'caution') b.textContent = `Depende do seu Uso (${counts.caution})`;
+        else if (f === 'critical') b.textContent = `Serviços protegidos (${counts.critical})`;
         else b.textContent = `Todos (${counts.all})`;
       });
 
@@ -304,10 +296,10 @@ export async function renderProcesses(container, state) {
             : '<span class="badge badge-blue">Em espera (Ativo)</span>';
         const actionBtn = isDisabled
           ? `<button type="button" class="btn btn-success btn-sm svc-act" data-name="${escapeHtml(s.name)}" data-safety="${s.safety}" data-act="enable_start">Ligar</button>`
-          : `<button type="button" class="btn ${isCrit ? 'btn-ghost' : 'btn-danger'} btn-sm svc-act" data-name="${escapeHtml(s.name)}" data-safety="${s.safety}" data-act="disable_stop">Desligar</button>`;
+          : `<button type="button" class="btn ${isCrit ? 'btn-ghost' : 'btn-danger'} btn-sm svc-act" data-name="${escapeHtml(s.name)}" data-safety="${s.safety}" data-act="disable_stop" ${isCrit ? 'disabled title="Serviço protegido"' : ''}>${isCrit ? 'Protegido' : 'Desligar'}</button>`;
         return `
           <div class="target-row">
-            <input type="checkbox" class="svc-check" data-name="${escapeHtml(s.name)}" ${isChecked ? 'checked' : ''} />
+            <input type="checkbox" class="svc-check" data-name="${escapeHtml(s.name)}" ${isCrit ? 'disabled title="Serviço protegido"' : ''} ${isChecked ? 'checked' : ''} />
             <div class="target-info">
               <div class="target-name">
                 ${escapeHtml(title)}
@@ -336,11 +328,9 @@ export async function renderProcesses(container, state) {
           const act = btn.dataset.act;
           const safety = btn.dataset.safety;
           let forceRisk = false;
-          if ((act === 'stop' || act === 'disable_stop') && safety !== 'safe') {
-            const warnMsg = safety === 'critical'
-              ? `ATENÇÃO (POR SUA CONTA E RISCO): "${btn.dataset.name}" é um serviço ESSENCIAL do Windows. Desligá-lo pode causar falhas graves, perda de internet, áudio ou erro no sistema. Deseja prosseguir mesmo assim?`
-              : `ATENÇÃO: "${btn.dataset.name}" está marcado como "Depende do seu Uso". Desligá-lo pode afetar funções do computador. Deseja prosseguir por sua conta e risco?`;
-            if (!window.confirm(warnMsg)) return;
+          if (act === 'stop' || act === 'disable_stop') {
+            if (safety === 'critical') return;
+            if (!window.confirm(`Desligar o serviço "${btn.dataset.name}"?\n\nIsso altera a inicialização do serviço e pode interromper recursos e aplicativos. Confira a descrição antes de continuar.`)) return;
             forceRisk = true;
           }
           btn.disabled = true;
@@ -366,12 +356,16 @@ export async function renderProcesses(container, state) {
         return;
       }
 
-      const hasRisky = list.some((s) => s.safety !== 'safe');
+      if (action === 'disable_stop' && list.some(s => s.safety === 'critical')) {
+        showToast('A seleção inclui serviços protegidos.', 'error');
+        return;
+      }
+      const hasRisky = list.length > 0;
       if (action === 'disable_stop' && hasRisky) {
         const critCount = list.filter((s) => s.safety === 'critical').length;
         const cautCount = list.filter((s) => s.safety === 'caution').length;
         const ok = window.confirm(
-          `AVISO DE RISCO (POR SUA CONTA E RISCO):\n\nVocê selecionou ${cautCount} item(ns) de "Depende do seu Uso" e ${critCount} item(ns) "Essenciais do Windows".\nDesligá-los pode causar instabilidade ou parar recursos do PC.\n\nRecomendamos criar um Ponto de Restauração antes. Deseja continuar mesmo assim?`
+          `Confirmar alteração dos serviços:\n\nVocê selecionou ${cautCount} item(ns) de "Depende do seu Uso" e ${critCount} item(ns) "Essenciais do Windows".\nDesligá-los pode causar instabilidade ou parar recursos do PC.\n\nRecomendamos criar um Ponto de Restauração antes. Deseja continuar?`
         );
         if (!ok) return;
       }
@@ -405,10 +399,8 @@ export async function renderProcesses(container, state) {
 
     btnSelAll.addEventListener('click', () => {
       const targetItems = currentFiltered.slice(0, 160);
-      if (activeFilter !== 'safe' && targetItems.some((s) => s.safety !== 'safe')) {
-        showToast('Atenção: itens fora do filtro Seguro são alterados por sua conta e risco.', 'info');
-      }
-      targetItems.forEach((s) => selectedSvc.add(s.name));
+      showToast('Selecionados apenas os serviços não protegidos. Revise o impacto antes de alterar.', 'info');
+      targetItems.filter(s => s.safety !== 'critical').forEach(s => selectedSvc.add(s.name));
       draw();
     });
 
@@ -448,7 +440,7 @@ export async function renderProcesses(container, state) {
     body.innerHTML = `
       <div class="alert alert-info">
         <div>
-          <strong>Como funciona esta aba:</strong> Um Ponto de Restauração tira uma "foto de segurança" das configurações, drivers e serviços do Windows. Se algo parar de funcionar depois, você pode voltar o PC exatamente como estava antes sem apagar seus arquivos pessoais.
+          <strong>Como funciona esta aba:</strong> Um Ponto de Restauração tira uma "foto de segurança" das configurações, drivers e serviços do Windows. Se algo parar de funcionar depois, a restauração pode reverter configurações e componentes. Ela não substitui backup dos arquivos nem garante desfazer toda alteração.
         </div>
       </div>
 

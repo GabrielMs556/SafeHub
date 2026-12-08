@@ -372,7 +372,7 @@ export async function renderSystemTools(container, state) {
         pendingMode = mode;
         confirmInput.value = '';
         confirmDesc.textContent = mode === 'winre'
-          ? 'Isso vai REINICIAR o computador em 5 segundos para a tela azul avançada (onde você escolhe "Usar um dispositivo" para pendrive ou "Solução de Problemas"). Salve tudo antes e digite FORMATAR abaixo.'
+          ? 'Isso solicita ao Windows uma REINICIALIZAÇÃO agora para a tela azul avançada ("Usar um dispositivo" ou "Solução de Problemas"). Salve tudo antes. O SafeHub não forçará o fechamento dos programas. Digite FORMATAR abaixo.'
           : 'Isso abrirá o assistente do Windows para formatar e apagar tudo do computador. Faça backup dos seus arquivos antes e digite FORMATAR abaixo para prosseguir.';
         confirmBox.classList.remove('hidden');
         confirmInput.focus();
@@ -400,6 +400,7 @@ export async function renderSystemTools(container, state) {
     if (activeTab === 'users') renderUsersTab();
     else renderResetTab();
   }
+
 
   renderTab();
 }

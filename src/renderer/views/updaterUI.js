@@ -6,6 +6,14 @@ let userClickedUpdate = false;
 let dismissedVersion = null;
 let latestStatus = null;
 const subscribers = new Set();
+let checkingPromise = null;
+
+function publishStatus(status) {
+  if (!status) return;
+  latestStatus = status;
+  try { renderBanner(status); } catch (error) { console.error('Falha ao mostrar aviso de atualização:', error); }
+  subscribers.forEach(cb => { try { cb(status); } catch (error) { console.error('Falha ao mostrar status de atualização:', error); } });
+}
 
 export function onUpdaterChange(cb) {
   subscribers.add(cb);
@@ -42,6 +50,11 @@ function ensureBanner() {
 function renderBanner(status) {
   if (!status) return;
   const el = ensureBanner();
+
+  if (['idle', 'checking', 'not-available', 'unsupported'].includes(status.state) || (status.state === 'error' && !userClickedUpdate)) {
+    el.classList.add('hidden');
+    return;
+  }
 
   if (status.state === 'available' || status.state === 'portable-available') {
     if (dismissedVersion && dismissedVersion === status.availableVersion) {
@@ -156,16 +169,11 @@ function renderBanner(status) {
 
 export function initUpdaterUI() {
   window.apexAPI.updater?.getInfo().then((info) => {
-    if (info) {
-      latestStatus = info;
-      subscribers.forEach((cb) => cb(info));
-    }
+    if (info && !latestStatus) publishStatus(info);
   }).catch(() => {});
 
   window.apexAPI.updater?.onStatus((status) => {
-    latestStatus = status;
-    renderBanner(status);
-    subscribers.forEach((cb) => cb(status));
+    publishStatus(status);
   });
 }
 
@@ -173,5 +181,21 @@ export async function triggerAutoUpdateCheck({ manual = false } = {}) {
   if (manual) {
     dismissedVersion = null;
   }
-  return window.apexAPI.updater.check();
+  if (checkingPromise) return checkingPromise;
+  if (['downloading', 'downloaded'].includes(latestStatus?.state)) return latestStatus;
+  publishStatus({ ...latestStatus, state: 'checking', message: 'Verificando se há uma nova versão do SafeHub...' });
+  checkingPromise = (async () => {
+    try {
+      if (!window.apexAPI.updater?.check) throw new Error('O serviço de atualização não está disponível nesta execução.');
+      const result = await window.apexAPI.updater.check();
+      if (!result || result.state === 'checking') throw new Error('A verificação não retornou um resultado. Tente novamente.');
+      publishStatus(result);
+      return result;
+    } catch (error) {
+      const status = { ...latestStatus, state: 'error', message: error.message || 'Não foi possível verificar atualizações.' };
+      publishStatus(status);
+      return status;
+    }
+  })().finally(() => { checkingPromise = null; });
+  return checkingPromise;
 }

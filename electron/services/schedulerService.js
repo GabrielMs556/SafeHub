@@ -58,23 +58,28 @@ $ErrorActionPreference = 'SilentlyContinue'
 $runsFile = '${runsJsonPath}'
 $customFile = '${customJsonPath}'
 $stepsDone = @()
+$issues = @()
 $freedBytes = [int64]0
 $routineLabel = $Mode
 
 function Clear-FolderSafe([string]$FolderPath) {
-  if (-not (Test-Path -LiteralPath $FolderPath)) { return [int64]0 }
-  $bytes = [int64]0
-  Get-ChildItem -LiteralPath $FolderPath -Force -ErrorAction SilentlyContinue | ForEach-Object {
-    try {
-      if ($_.PSIsContainer) {
-        $sub = (Get-ChildItem -LiteralPath $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-        if ($sub) { $bytes += [int64]$sub }
-        Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-      } else {
-        $bytes += [int64]$_.Length
-        Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue
+  if (-not $FolderPath -or -not (Test-Path -LiteralPath $FolderPath)) { return [int64]0 }
+  $root = [IO.Path]::GetFullPath($FolderPath).TrimEnd('\\')
+  $allowed = @($env:TEMP, (Join-Path $env:SystemRoot 'Temp')) | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\\') }
+  if ($root -notin $allowed) { throw 'Cleanup root not allowed' }
+  if ((Get-Item -LiteralPath $root -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { return [int64]0 }
+  $bytes = [int64]0; $cutoff = [DateTime]::UtcNow.AddHours(-24)
+  $pending = New-Object 'System.Collections.Generic.Stack[string]'; $pending.Push($root)
+  while ($pending.Count -gt 0) {
+    $folder = $pending.Pop()
+    Get-ChildItem -LiteralPath $folder -Force -ErrorAction SilentlyContinue | ForEach-Object {
+      if (-not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        if ($_.PSIsContainer) { $pending.Push($_.FullName) }
+        elseif ($_.LastWriteTimeUtc -lt $cutoff -and $_.CreationTimeUtc -lt $cutoff) {
+          try { $size = $_.Length; Remove-Item -LiteralPath $_.FullName -Force -ErrorAction Stop; $bytes += $size } catch {}
+        }
       }
-    } catch {}
+    }
   }
   return $bytes
 }
@@ -131,7 +136,6 @@ if ($Mode -eq 'logon') {
 if ($doDeepClean) {
   $freedBytes += Clear-FolderSafe $env:TEMP
   $freedBytes += Clear-FolderSafe "$env:SystemRoot\\Temp"
-  $freedBytes += Clear-FolderSafe "$env:LOCALAPPDATA\\CrashDumps"
   $stepsDone += 'Limpeza completa de temporários'
 } elseif ($doCleanTemp) {
   $freedBytes += Clear-FolderSafe $env:TEMP
@@ -141,27 +145,30 @@ if ($doDeepClean) {
 
 if ($doDismCheck) {
   & dism.exe /Online /Cleanup-Image /CheckHealth | Out-Null
-  $stepsDone += 'DISM CheckHealth'
+  if ($LASTEXITCODE -eq 0) { $stepsDone += 'DISM CheckHealth' } else { $issues += 'DISM CheckHealth retornou falha.' }
 }
 
 if ($doSfcDism) {
   & dism.exe /Online /Cleanup-Image /ScanHealth | Out-Null
+  if ($LASTEXITCODE -ne 0) { $issues += 'DISM ScanHealth retornou falha.' }
   & sfc.exe /scannow | Out-Null
-  $stepsDone += 'DISM ScanHealth + SFC /scannow'
+  if ($LASTEXITCODE -eq 0) { $stepsDone += 'SFC /scannow' } else { $issues += 'SFC retornou falha ou exige atenção.' }
 }
 
 if ($doFullScan) {
   $mp = Find-DefenderCli
-  if ($mp) {
+  $defender = Get-MpComputerStatus -ErrorAction SilentlyContinue
+  if ($mp -and $defender.AntivirusEnabled -and $defender.AMServiceEnabled) {
     & $mp -Scan -ScanType 2 | Out-Null
-    $stepsDone += 'Defender Verificação Completa'
-  }
+    if ($LASTEXITCODE -eq 0) { $stepsDone += 'Defender Verificação Completa' } else { $issues += 'Defender retornou alertas ou falha. Consulte Segurança do Windows.' }
+  } else { $issues += 'Varredura não realizada: Microsoft Defender indisponível ou desativado.' }
 } elseif ($doQuickScan) {
   $mp = Find-DefenderCli
-  if ($mp) {
+  $defender = Get-MpComputerStatus -ErrorAction SilentlyContinue
+  if ($mp -and $defender.AntivirusEnabled -and $defender.AMServiceEnabled) {
     & $mp -Scan -ScanType 1 | Out-Null
-    $stepsDone += 'Defender Verificação Rápida'
-  }
+    if ($LASTEXITCODE -eq 0) { $stepsDone += 'Defender Verificação Rápida' } else { $issues += 'Defender retornou alertas ou falha. Consulte Segurança do Windows.' }
+  } else { $issues += 'Varredura não realizada: Microsoft Defender indisponível ou desativado.' }
 }
 
 $entry = [PSCustomObject]@{
@@ -171,8 +178,8 @@ $entry = [PSCustomObject]@{
   routineName = $routineLabel
   source = 'Agendador do Windows'
   freedBytes = $freedBytes
-  steps = $stepsDone
-  status = 'ok'
+  steps = @($stepsDone) + @($issues)
+  status = if ($issues.Count -eq 0) { 'ok' } else { 'warning' }
 }
 
 $existing = @()
@@ -236,6 +243,12 @@ async function getTasksStatus(config = {}) {
 }
 
 async function syncWindowsTasks(storageDir, config) {
+  const routines = Array.isArray(config.customRoutines) ? config.customRoutines : [];
+  const ids = new Set();
+  for (const routine of routines) {
+    if (!routine || typeof routine.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(routine.id) || ids.has(routine.id)) throw new Error('Identificador de rotina inválido ou duplicado.');
+    ids.add(routine.id);
+  }
   fs.mkdirSync(storageDir, { recursive: true });
   const runnerPath = path.join(storageDir, 'safehub-scheduled-runner.ps1');
   const customPath = path.join(storageDir, 'safehub-custom-routines.json');
@@ -252,7 +265,7 @@ async function syncWindowsTasks(storageDir, config) {
   if (config.onLogon?.enabled) {
     const cmd = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${runnerPath}" -Mode logon`;
     const args = ['/Create', '/TN', TASK_LOGON, '/TR', cmd, '/SC', 'ONLOGON', '/F'];
-    if (isAdmin) args.push('/RL', 'HIGHEST');
+    args.push('/RL', 'LIMITED');
     const r = await runSchtasks(args);
     if (r.code !== 0) {
       warnings.push(`Ao ligar: ${(r.stderr || r.stdout || 'Falha ao registrar no Windows').trim()}`);
@@ -266,7 +279,7 @@ async function syncWindowsTasks(storageDir, config) {
     const intervalDays = Math.max(1, Math.min(90, Number(config.weekly.intervalDays) || 7));
     const cmd = `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "${runnerPath}" -Mode weekly`;
     const args = ['/Create', '/TN', TASK_WEEKLY, '/TR', cmd, '/SC', 'DAILY', '/MO', String(intervalDays), '/ST', '12:00', '/F'];
-    if (isAdmin) args.push('/RL', 'HIGHEST');
+    args.push('/RL', 'LIMITED');
     const r = await runSchtasks(args);
     if (r.code !== 0) {
       warnings.push(`Periódica: ${(r.stderr || r.stdout || 'Falha ao registrar no Windows').trim()}`);
@@ -302,7 +315,7 @@ async function syncWindowsTasks(storageDir, config) {
     }
 
     args.push('/F');
-    if (isAdmin) args.push('/RL', 'HIGHEST');
+    args.push('/RL', 'LIMITED');
     const res = await runSchtasks(args);
     if (res.code !== 0) {
       warnings.push(`${r.name || 'Personalizada'}: ${(res.stderr || res.stdout || 'Falha ao registrar no Windows').trim()}`);
@@ -410,10 +423,16 @@ async function executeActions({ actions, historyStore, onLine, onSpawn }) {
   const stepsDone = [];
   let freedBytes = 0;
 
+  async function checked(operation) {
+    const result = await operation;
+    if (result?.cancelled) throw new Error('Rotina interrompida pelo usuario.');
+    if (result?.code !== 0) throw new Error('Uma verificacao falhou ou exige atencao (codigo ' + result?.code + '). Consulte os registros.');
+    return result;
+  }
   if (actions.deepClean) {
     onLine('--- Limpeza completa de temporários e caches ---', 'info');
     const res = await cleanerService.runCleanTargets(
-      ['user_temp', 'windows_temp', 'windows_update_cache', 'crash_dumps', 'thumbnails'],
+      ['user_temp', 'windows_temp', 'explorer_thumbs', 'browser_edge', 'browser_chrome', 'browser_brave', 'browser_firefox', 'app_caches'],
       (p) => {
         if (p?.targetName) onLine(`Limpando ${p.targetName}...`, 'stdout');
       }
@@ -423,7 +442,7 @@ async function executeActions({ actions, historyStore, onLine, onSpawn }) {
     onLine(`Limpeza concluída: ${Math.round((freedBytes / (1024 * 1024)) * 10) / 10} MB liberados.`, 'info');
   } else if (actions.cleanTemp) {
     onLine('--- Limpando temporários e miniaturas ---', 'info');
-    const res = await cleanerService.runCleanTargets(['user_temp', 'windows_temp', 'thumbnails'], (p) => {
+    const res = await cleanerService.runCleanTargets(['user_temp', 'windows_temp', 'explorer_thumbs'], (p) => {
       if (p?.targetName) onLine(`Limpando ${p.targetName}...`, 'stdout');
     });
     freedBytes += Number(res?.totalFreedBytes || 0);
@@ -433,34 +452,33 @@ async function executeActions({ actions, historyStore, onLine, onSpawn }) {
 
   if (actions.dismCheckHealth) {
     onLine('--- Verificando integridade rápida (DISM CheckHealth) ---', 'info');
-    await cleanerService.runRepairTool('dism_check', onLine, onSpawn);
+    await checked(cleanerService.runRepairTool('dism_check', onLine, onSpawn));
     stepsDone.push('DISM CheckHealth');
   }
 
   if (actions.sfcAndDismScan) {
     onLine('--- Verificando imagem do Windows (DISM ScanHealth) ---', 'info');
-    await cleanerService.runRepairTool('dism_scan', onLine, onSpawn);
+    await checked(cleanerService.runRepairTool('dism_scan', onLine, onSpawn));
     onLine('--- Verificando arquivos protegidos (SFC /scannow) ---', 'info');
-    await cleanerService.runRepairTool('sfc', onLine, onSpawn);
+    await checked(cleanerService.runRepairTool('sfc_scan', onLine, onSpawn));
     stepsDone.push('DISM ScanHealth + SFC /scannow');
   }
 
   if (actions.fullMalwareScan) {
     onLine('--- Executando varredura completa do Microsoft Defender ---', 'info');
-    await cleanerService.runMalwareScan({ mode: 'full' }, onLine, onSpawn);
+    await checked(cleanerService.runMalwareScan({ scanType: 'full' }, onLine, onSpawn));
     stepsDone.push('Defender Verificação Completa');
   } else if (actions.quickMalwareScan) {
     onLine('--- Executando verificação rápida de ameaças (Microsoft Defender) ---', 'info');
-    await cleanerService.runMalwareScan({ mode: 'quick' }, onLine, onSpawn);
+    await checked(cleanerService.runMalwareScan({ scanType: 'quick' }, onLine, onSpawn));
     stepsDone.push('Defender Verificação Rápida');
   }
 
   if (actions.healthSnapshot) {
-    try {
-      const snap = await healthService.collectHealthSnapshot();
-      if (snap) historyStore.addHealthSnapshot(snap);
-      stepsDone.push('Snapshot de Saúde salvo');
-    } catch {}
+    const snap = await healthService.getHealthSnapshot();
+    if (!snap) throw new Error('Não foi possível coletar a saúde do hardware.');
+    historyStore.addHealthSnapshot({ cpuLoad: snap.cpu?.loadPercent ?? null, cpuClockMhz: snap.cpu?.currentClockMhz ?? null, cpuTempC: snap.cpu?.temperatureC ?? null, ramUsagePct: snap.ram?.usagePercent ?? null, disks: snap.disks || [] });
+    stepsDone.push('Snapshot de Saúde salvo');
   }
 
   return { freedBytes, stepsDone };
@@ -499,7 +517,14 @@ async function runRoutineNow(routineKey, historyStore, onLine = () => {}, onSpaw
     custom.lastRunAt = new Date().toISOString();
   }
 
-  const { freedBytes, stepsDone } = await executeActions({ actions, historyStore, onLine, onSpawn });
+  if (!['logon', 'weekly'].includes(routineKey) && !String(routineKey).startsWith('custom:')) throw new Error('Rotina desconhecida.');
+  let outcome;
+  try { outcome = await executeActions({ actions, historyStore, onLine, onSpawn }); }
+  catch (error) {
+    historyStore.addScheduleLog({ routine: routineKey, routineName, source: 'Execução pelo SafeHub', status: 'error', steps: [error.message] });
+    throw error;
+  }
+  const { freedBytes, stepsDone } = outcome;
 
   historyStore.saveScheduleConfig(cfg);
   historyStore.addScheduleLog({

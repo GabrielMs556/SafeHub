@@ -216,17 +216,20 @@ async function installOnlineDriverUpdates(updateIds = [], onLine = () => {}, onS
     }
     if ($toInstall.Count -eq 0) {
       Write-Output "Nenhuma atualização correspondente encontrada."
-      exit 0
+      exit 1
     }
     Write-Output "Baixando $($toInstall.Count) pacote(s) de driver..."
     $downloader = $session.CreateUpdateDownloader()
     $downloader.Updates = $toInstall
     $dlRes = $downloader.Download()
+    if ($dlRes.ResultCode -ne 2) { Write-Output "Falha ou download parcial dos drivers (ResultCode=$($dlRes.ResultCode))."; exit 1 }
     Write-Output "Download concluído (ResultCode=$($dlRes.ResultCode)). Instalando..."
     $installer = $session.CreateUpdateInstaller()
     $installer.Updates = $toInstall
     $instRes = $installer.Install()
     Write-Output "Instalação finalizada (ResultCode=$($instRes.ResultCode), RebootRequired=$($instRes.RebootRequired))."
+    if ($instRes.ResultCode -ne 2) { exit 1 }
+    if ($instRes.RebootRequired) { Write-Output 'Reinicie o computador quando puder para concluir a instalação.'; exit 3010 }
   `;
   return streamExecutable('powershell.exe', script, onLine, { isPowerShell: true, onSpawn });
 }
@@ -278,20 +281,19 @@ async function installOfflineDriver({ fullPath, ext }, onLine = () => {}, onSpaw
   if (!fullPath || !fs.existsSync(fullPath)) {
     throw new Error('Arquivo de driver não encontrado.');
   }
-  const lower = (ext || path.extname(fullPath)).toLowerCase();
+  const lower = path.extname(fullPath).toLowerCase();
+  if (!['.inf', '.msi', '.exe'].includes(lower) || !fs.statSync(fullPath).isFile()) throw new Error('Selecione um driver INF ou instalador EXE/MSI válido.');
   if (lower === '.inf') {
     onLine(`Instalando pacote de driver via PnPUtil: ${fullPath}`, 'info');
     return streamExecutable('pnputil.exe', ['/add-driver', fullPath, '/install'], onLine, { onSpawn });
   }
   if (lower === '.msi') {
     onLine(`Iniciando instalador MSI: ${fullPath}`, 'info');
-    return streamExecutable('msiexec.exe', ['/i', fullPath], onLine, { onSpawn });
+    return streamExecutable('msiexec.exe', ['/i', fullPath, '/norestart'], onLine, { onSpawn });
   }
   // Vendor .exe setup wizard
-  const child = spawn(fullPath, [], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.unref();
-  onLine(`Instalador externo iniciado: ${fullPath}`, 'success');
-  return { code: 0, cancelled: false };
+  onLine(`Aguardando o instalador do fabricante: ${fullPath}`, 'info');
+  return streamExecutable(fullPath, [], onLine, { onSpawn });
 }
 
 async function backupAllDrivers(destFolder, onLine = () => {}, onSpawn = null) {

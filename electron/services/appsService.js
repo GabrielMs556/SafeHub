@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { runPsJson, streamExecutable } = require('./powershell');
+const { assessUsage, assessRemoval, asList } = require('./appAssessment');
 
 const KNOWN_UWP_NAMES = {
   '1527c705-839a-4832-9118-54d4bd6a0c89': 'Seletor de Arquivos (Sistema)',
@@ -63,20 +64,10 @@ function resolveFriendlyUwpName(app) {
   return cleanRawPackageName(app.rawId || app.name);
 }
 
-const SAFE_BLOAT_PATTERNS = [
-  /candy\s*crush/i, /clipchamp/i, /bing(news|weather|finance|sports|search|food|health|travel)/i,
-  /solitaire/i, /gethelp/i, /getstarted/i, /3dviewer/i, /mixedreality/i, /print3d/i,
-  /people/i, /powerautomate/i, /skypeapp/i, /todos/i, /zune(music|video)/i,
-  /officehub/i, /yourphone/i, /phoneexperience/i, /cortana/i, /copilot/i,
-  /xbox(gamingoverlay|gameoverlay|speech|tcui|app|identityprovider)/i, /gamingservices/i,
-  /spotify/i, /tiktok/i, /instagram/i, /disney/i, /netflix/i, /primevideo/i,
-  /feedbackhub/i, /solitairecollection/i, /windowsmaps/i, /soundrecorder/i,
-  /mcafee/i, /norton/i, /avast/i, /avg/i, /acer\s*(care|jumpstart|collection|registration)/i,
-  /quickassist/i, /devhome/i, /outlookforwindows/i, /whiteboard/i, /bingtranslator/i,
-  /microsoft\.549981c3f5f10/i, // Cortana package id
-];
-
 const CRITICAL_APP_PATTERNS = [
+  /webview2|edgewebview|directx|opencl|opengl|vulkan|redistributable|\bchipset\b|\bfirmware\b/i,
+  /windows\s*(desktop|app)\s*runtime|\.net\s*(runtime|host|sdk)|vcredist/i,
+  /gamingservices|xboxidentityprovider/i,
   /windows\s*app\s*runtime/i, /vclibs/i, /ui\.xaml/i, /net\.native/i,
   /shellexperiencehost/i, /startmenuexperiencehost/i, /sechealthui/i,
   /windowsdefender/i, /aad\.brokerplugin/i, /bioenrollment/i, /lockapp/i,
@@ -84,7 +75,7 @@ const CRITICAL_APP_PATTERNS = [
   /accountscontrol/i, /assignedaccesslockapp/i, /asyncTextService/i,
   /capturepicker/i, /cloudexperiencehost/i, /contentdeliverymanager/i,
   /credDialogHost/i, /ecapp/i, /immersivecontrolpanel/i, /oobenetwork/i,
-  /parentalcontrols/i, /pinningconfirmationdialog/i, /search/i,
+  /parentalcontrols/i, /pinningconfirmationdialog/i, /microsoft\.windows\.(search|searchhost)\b/i,
   /nvidia\s*(driver|graphics|physx|audio|frameview)/i, /intel\(r\)\s*(graphics|management|chipset|wireless)/i,
   /realtek\s*(audio|ethernet|card)/i, /mediatek/i, /microsoft\s*visual\s*c\+\+/i,
   /microsoft\s*\.net/i, /windows\s*driver/i, /safehub/i,
@@ -108,94 +99,14 @@ function filetimeToDate(lo, hi) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function classifySafety({ name, rawId = '', nonRemovable = false, isFramework = false, publisher = '' }) {
-  const hay = `${name} ${rawId}`;
-  if (nonRemovable || isFramework) {
-    return { safety: 'critical', safetyLabel: 'Não apagar', safetyReason: 'Componente essencial protegido pelo Windows.' };
+function classifySafety(app) {
+  if (app.nonRemovable || app.isFramework) {
+    return { safety: 'critical', safetyReason: 'O Windows informou que este pacote é protegido ou um framework utilizado por outros aplicativos.' };
   }
-  if (CRITICAL_APP_PATTERNS.some((rx) => rx.test(hay))) {
-    return { safety: 'critical', safetyLabel: 'Não apagar', safetyReason: 'Driver, runtime ou componente essencial do sistema.' };
+  if (CRITICAL_APP_PATTERNS.some(rx => rx.test(app.name + ' ' + (app.rawId || app.id || '')))) {
+    return { safety: 'critical', safetyReason: 'O nome indica um componente, driver ou biblioteca compartilhada. A remoção foi bloqueada por precaução.' };
   }
-  if (SAFE_BLOAT_PATTERNS.some((rx) => rx.test(hay))) {
-    return { safety: 'safe', safetyLabel: 'Pode apagar', safetyReason: 'App opcional ou pouco essencial — seguro remover.' };
-  }
-  if (/microsoft\s*edge|onedrive|office|microsoft\s*365/i.test(hay)) {
-    return { safety: 'caution', safetyLabel: 'Atenção', safetyReason: 'App integrado ou suíte de produtividade — apague só se não usar.' };
-  }
-  if (/microsoft/i.test(publisher) && /^microsoft\./i.test(rawId)) {
-    return { safety: 'caution', safetyLabel: 'Atenção', safetyReason: 'Aplicativo nativo do Windows — verifique se utiliza.' };
-  }
-  return { safety: 'safe', safetyLabel: 'Pode apagar', safetyReason: 'Programa instalado no PC — pode remover se não usar.' };
-}
-
-function normalizeToken(str) {
-  return String(str || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-}
-
-function computeUsageScore(app, usageSignals) {
-  const { runningNames, userAssistEntries, prefetchNames } = usageSignals;
-  const nameTokens = String(app.name || '')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((t) => t.length >= 4 && !['microsoft', 'windows', 'update', 'runtime', 'client', 'installer'].includes(t));
-
-  const installPathLower = String(app.installLocation || '').toLowerCase();
-  const exeHint = normalizeToken(app.rawId || app.name);
-
-  let maxRuns = 0;
-  let latestDate = null;
-  let isRunningNow = false;
-
-  for (const proc of runningNames) {
-    if (installPathLower && proc.path && proc.path.startsWith(installPathLower)) {
-      isRunningNow = true;
-      break;
-    }
-    const pNorm = normalizeToken(proc.name);
-    if (pNorm.length >= 4 && (exeHint.includes(pNorm) || nameTokens.some((t) => pNorm.includes(t) || t.includes(pNorm)))) {
-      isRunningNow = true;
-      break;
-    }
-  }
-
-  for (const ua of userAssistEntries) {
-    const targetLower = ua.decoded.toLowerCase();
-    const matchedByPath = installPathLower && targetLower.includes(installPathLower);
-    const matchedByToken = nameTokens.some((t) => targetLower.includes(t));
-    if (matchedByPath || matchedByToken) {
-      if (ua.runs > maxRuns) maxRuns = ua.runs;
-      if (ua.lastDate && (!latestDate || ua.lastDate > latestDate)) latestDate = ua.lastDate;
-    }
-  }
-
-  for (const pf of prefetchNames) {
-    if (nameTokens.some((t) => pf.name.includes(t))) {
-      if (pf.mtime && (!latestDate || pf.mtime > latestDate)) latestDate = pf.mtime;
-      if (maxRuns === 0) maxRuns = 1;
-    }
-  }
-
-  const daysAgo = latestDate ? (Date.now() - latestDate.getTime()) / (1000 * 60 * 60 * 24) : null;
-
-  let usage = 'unused';
-  let usageLabel = 'Sem uso recente';
-  if (isRunningNow || maxRuns >= 8 || (daysAgo !== null && daysAgo <= 7)) {
-    usage = 'frequent';
-    usageLabel = 'Usa muito';
-  } else if (maxRuns >= 1 || (daysAgo !== null && daysAgo <= 45)) {
-    usage = 'occasional';
-    usageLabel = 'Usa às vezes';
-  }
-
-  return {
-    usage,
-    usageLabel,
-    runCount: maxRuns,
-    isRunningNow,
-    lastUsed: latestDate ? latestDate.toISOString().slice(0, 10) : null,
-  };
+  return {};
 }
 
 async function listInstalledApps() {
@@ -213,12 +124,13 @@ async function listInstalledApps() {
       Get-ItemProperty $rp | Where-Object { $_.DisplayName -and -not $_.SystemComponent -and $_.ReleaseType -ne 'Update' } | ForEach-Object {
         $win32 += [PSCustomObject]@{
           type = 'win32'
-          id = $_.PSChildName
+          id = "$($_.PSPath)"
           name = "$($_.DisplayName)".Trim()
           version = "$($_.DisplayVersion)".Trim()
           publisher = "$($_.Publisher)".Trim()
           installDate = "$($_.InstallDate)".Trim()
           installLocation = "$($_.InstallLocation)".Trim()
+          displayIcon = "$($_.DisplayIcon)".Trim()
           sizeKB = if ($_.EstimatedSize) { [int64]$_.EstimatedSize } else { 0 }
           uninstallString = "$($_.UninstallString)".Trim()
           quietUninstallString = "$($_.QuietUninstallString)".Trim()
@@ -242,11 +154,7 @@ async function listInstalledApps() {
     } catch {}
 
     $uwp = @()
-    try {
-      $pkgs = Get-AppxPackage -AllUsers -ErrorAction Stop
-    } catch {
-      $pkgs = Get-AppxPackage
-    }
+    $pkgs = Get-AppxPackage
     foreach ($p in @($pkgs)) {
       if (-not $p -or -not $p.Name -or $p.IsFramework) { continue }
       $startName = if ($p.PackageFamilyName -and $startMap.ContainsKey($p.PackageFamilyName)) { $startMap[$p.PackageFamilyName] } else { '' }
@@ -335,7 +243,7 @@ async function listInstalledApps() {
   if (!raw) return [];
 
   // Parse UserAssist ROT13 + binary run count & timestamp
-  const userAssistEntries = (raw.ua || []).map((entry) => {
+  const userAssistEntries = asList(raw.ua).map((entry) => {
     const decoded = rot13(String(entry.key || ''));
     let runs = 0;
     let lastDate = null;
@@ -352,16 +260,16 @@ async function listInstalledApps() {
   });
 
   const usageSignals = {
-    runningNames: raw.procs || [],
+    runningNames: asList(raw.procs),
     userAssistEntries,
-    prefetchNames: (raw.pf || []).map((p) => ({ name: p.name, mtime: p.mtime ? new Date(p.mtime) : null })),
+    prefetchNames: asList(raw.pf).map((p) => ({ name: p.name, mtime: p.mtime ? new Date(p.mtime) : null })),
   };
 
   // Deduplicate Win32 apps by normalized name+version
   const seen = new Set();
   const all = [];
 
-  for (const app of [...(raw.win32 || []), ...(raw.uwp || [])]) {
+  for (const app of [...asList(raw.win32), ...asList(raw.uwp)]) {
     if (!app || (!app.name && !app.rawId)) continue;
     const friendlyName = app.type === 'uwp' ? resolveFriendlyUwpName(app) : app.name;
     if (!friendlyName) continue;
@@ -378,11 +286,12 @@ async function listInstalledApps() {
       isFramework: enrichedApp.isFramework,
       publisher: enrichedApp.publisher,
     });
-    const usageInfo = computeUsageScore(enrichedApp, usageSignals);
+    const usageInfo = assessUsage(enrichedApp, usageSignals);
+    const removalInfo = assessRemoval(enrichedApp, usageInfo, safetyInfo);
 
     all.push({
       ...enrichedApp,
-      ...safetyInfo,
+      ...removalInfo,
       ...usageInfo,
       sizeBytes: (Number(enrichedApp.sizeKB) || 0) * 1024,
     });
@@ -419,37 +328,25 @@ function splitArgs(argStr) {
 
 async function uninstallApp(app, onLine = () => {}, onSpawn = null) {
   if (!app) throw new Error('Aplicativo inválido.');
+  const current = (await listInstalledApps()).find(item => item.id === app.id && item.type === app.type);
+  if (!current) throw new Error('O aplicativo não foi encontrado. Atualize a lista.');
+  if (current.safety === 'critical') throw new Error('Remoção bloqueada: componente protegido ou dependência do sistema.');
+  app = current;
 
   if (app.type === 'uwp') {
     const fullName = String(app.id || '').replace(/'/g, "''");
-    const rawId = String(app.rawId || '').replace(/'/g, "''");
     const script = `
-      $ErrorActionPreference = 'Continue'
-      Write-Output "Removendo pacote UWP: ${fullName}"
+      $ErrorActionPreference = 'Stop'
       try {
         Remove-AppxPackage -Package '${fullName}' -ErrorAction Stop
-        Write-Output "Removido para o usuário atual."
-      } catch {
-        Write-Output "Aviso usuário atual: $($_.Exception.Message)"
-      }
-      try {
-        Remove-AppxPackage -Package '${fullName}' -AllUsers -ErrorAction Stop
-        Write-Output "Removido para todos os usuários."
-      } catch {
-        Write-Output "Aviso AllUsers: $($_.Exception.Message)"
-      }
-      if ('${rawId}') {
-        try {
-          Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -eq '${rawId}' } | Remove-AppxProvisionedPackage -Online -ErrorAction Stop | Out-Null
-          Write-Output "Pacote provisionado removido do sistema."
-        } catch {}
-      }
+        Write-Output 'Pacote removido apenas para o usuario atual.'
+      } catch { Write-Error $_; exit 1 }
     `;
     return streamExecutable('powershell.exe', script, onLine, { isPowerShell: true, onSpawn });
   }
 
   // Win32 uninstall
-  const rawCmd = app.quietUninstallString || app.uninstallString;
+  const rawCmd = app.uninstallString || app.quietUninstallString;
   if (!rawCmd) {
     throw new Error('Este programa não possui comando de desinstalação registrado no Windows.');
   }
@@ -459,7 +356,7 @@ async function uninstallApp(app, onLine = () => {}, onSpawn = null) {
   if (msiGuidMatch) {
     const guid = msiGuidMatch[1];
     onLine(`Executando desinstalador MSI para ${app.name} (${guid})...`, 'info');
-    return streamExecutable('msiexec.exe', ['/x', guid, '/passive', '/norestart'], onLine, { onSpawn });
+    return streamExecutable('msiexec.exe', ['/x', guid, '/norestart'], onLine, { onSpawn });
   }
 
   const parsed = parseCommandLine(rawCmd);

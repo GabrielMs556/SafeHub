@@ -1,10 +1,10 @@
 import { formatBytes, escapeHtml, showToast, adminBannerHtml } from '../utils.js';
-import { openExecutionModal, hasActiveBackgroundTask } from './executionModal.js';
+import { openExecutionModal, hasActiveBackgroundTask, notifyTaskComplete } from './executionModal.js';
+import { renderSecurity } from './security.js';
 
 export async function renderCleaner(container, state) {
   let activeTab = 'temp';
   let scanTargets = state.cleanTargets || null;
-  let customFolder = '';
 
   container.innerHTML = `
     <div class="page-header">
@@ -27,6 +27,12 @@ export async function renderCleaner(container, state) {
   const body = document.getElementById('cleaner-tab-body');
 
   const REPAIR_TOOLS = [
+    {
+      id: 'sfc_verify', title: 'SFC: verificar sem reparar', shortTitle: 'SFC /verifyonly',
+      badge: 'Somente diagnóstico', badgeTone: 'badge-blue', estimate: '~5–15 min',
+      description: 'Verifica arquivos protegidos sem aplicar reparos. Não é uma verificação de vírus.',
+      actionLabel: 'Verificar integridade', primary: false,
+    },
     {
       id: 'dism_check',
       title: '1. DISM CheckHealth',
@@ -114,10 +120,11 @@ export async function renderCleaner(container, state) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
             <div style="font-weight:700;font-size:15px;">Análise de Lixo Eletrônico e Caches</div>
-            <div class="stat-sub" id="clean-summary-line">Clique em "Analisar Espaço" para calcular o quanto pode ser liberado sem apagar senhas ou arquivos pessoais.</div>
+            <div class="stat-sub" id="clean-summary-line">Analise os temporários e revise a seleção. Temporários com menos de 24 horas serão preservados; limpar caches não remove vírus.</div>
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button class="btn btn-secondary" id="btn-scan-clean">Analisar Espaço</button>
+            <button type="button" class="btn btn-ghost" id="btn-toggle-clean" aria-pressed="false" disabled>Selecionar todos</button>
             <button class="btn btn-success" id="btn-run-clean" disabled>Limpar Selecionados</button>
           </div>
         </div>
@@ -134,9 +141,32 @@ export async function renderCleaner(container, state) {
     const summaryLine = document.getElementById('clean-summary-line');
     const btnScan = document.getElementById('btn-scan-clean');
     const btnRun = document.getElementById('btn-run-clean');
+    const btnToggle = document.getElementById('btn-toggle-clean');
+    let analyzing = false;
+    let cleaning = false;
     const progWrap = document.getElementById('clean-progress-wrap');
     const progLabel = document.getElementById('clean-progress-label');
     const progFill = document.getElementById('clean-progress-fill');
+
+    function syncSelection() {
+      const checks = Array.from(wrap.querySelectorAll('.clean-check'));
+      const allChecked = checks.length > 0 && checks.every(check => check.checked);
+      const busy = analyzing || cleaning;
+      btnToggle.textContent = allChecked ? 'Desmarcar todos' : 'Selecionar todos';
+      btnToggle.setAttribute('aria-pressed', String(allChecked));
+      btnToggle.disabled = busy || checks.length === 0;
+      btnRun.disabled = busy || !checks.some(check => check.checked);
+      btnScan.disabled = busy;
+      checks.forEach(check => { check.disabled = busy; });
+    }
+    btnToggle.addEventListener('click', () => {
+      if (analyzing || cleaning) return;
+      const checks = Array.from(wrap.querySelectorAll('.clean-check'));
+      const selectAll = !checks.every(check => check.checked);
+      checks.forEach(check => { check.checked = selectAll; });
+      syncSelection();
+    });
+    wrap.addEventListener('change', syncSelection);
 
     function drawTargets() {
       if (!scanTargets) {
@@ -147,7 +177,6 @@ export async function renderCleaner(container, state) {
       const totalBytes = scanTargets.reduce((acc, t) => acc + (t.bytes || 0), 0);
       const totalFiles = scanTargets.reduce((acc, t) => acc + (t.files || 0), 0);
       summaryLine.innerHTML = `Encontrados <strong>${formatBytes(totalBytes)}</strong> em <strong>${totalFiles.toLocaleString('pt-BR')}</strong> arquivos temporários/cache.`;
-      btnRun.disabled = false;
 
       wrap.innerHTML = scanTargets.map((t) => {
         const safetyBadge = t.safety === 'safe'
@@ -175,9 +204,12 @@ export async function renderCleaner(container, state) {
           </label>
         `;
       }).join('');
+      syncSelection();
     }
 
     async function doScan() {
+      analyzing = true;
+      syncSelection();
       btnScan.disabled = true;
       btnScan.textContent = 'Analisando...';
       wrap.innerHTML = `<div class="card" style="display:flex;align-items:center;gap:10px;"><div class="spinner-sm"></div><span>Calculando tamanho de temporários, navegadores e caches...</span></div>`;
@@ -188,7 +220,8 @@ export async function renderCleaner(container, state) {
       } catch (err) {
         wrap.innerHTML = `<div class="alert alert-warn">Erro na análise: ${escapeHtml(err.message)}</div>`;
       } finally {
-        btnScan.disabled = false;
+        analyzing = false;
+        syncSelection();
         btnScan.textContent = 'Analisar Espaço';
       }
     }
@@ -201,8 +234,8 @@ export async function renderCleaner(container, state) {
         return;
       }
 
-      btnRun.disabled = true;
-      btnScan.disabled = true;
+      cleaning = true;
+      syncSelection();
       progWrap.classList.remove('hidden');
 
       const unsub = window.apexAPI.cleaner.onProgress((p) => {
@@ -213,16 +246,19 @@ export async function renderCleaner(container, state) {
 
       try {
         const res = await window.apexAPI.cleaner.run(ids);
+        notifyTaskComplete('Limpeza de arquivos', res.errors?.length ? `Limpeza parcial: ${formatBytes(res.totalFreedBytes)} liberados. Confira os avisos no app.` : `Limpeza concluída: ${formatBytes(res.totalFreedBytes)} liberados.`);
         progFill.style.width = '100%';
-        progLabel.textContent = `Limpeza concluída! Liberados ${formatBytes(res.totalFreedBytes)} (${res.totalDeletedFiles} arquivos removidos, ${res.totalSkippedFiles} em uso pelo sistema).`;
-        showToast(`Liberados ${formatBytes(res.totalFreedBytes)} com sucesso!`, 'success');
+        progLabel.textContent = `Limpeza concluída! Liberados ${formatBytes(res.totalFreedBytes)} (${res.totalDeletedFiles} arquivos removidos, ${res.totalSkippedFiles} preservados ou inacessíveis).`;
+        showToast(`${res.errors?.length ? 'Limpeza parcial' : 'Limpeza concluída'}: ${formatBytes(res.totalFreedBytes)} liberados.`, res.errors?.length ? 'info' : 'success');
+        if (res.errors?.length) showToast(`Algumas etapas foram preservadas ou não concluídas: ${res.errors.join(' • ')}`, 'info');
         await doScan();
       } catch (err) {
         showToast(`Erro durante a limpeza: ${err.message}`, 'error');
+        notifyTaskComplete('Limpeza de arquivos', 'A limpeza não foi concluída. Veja o erro no SafeHub.');
       } finally {
         unsub();
-        btnScan.disabled = false;
-        btnRun.disabled = false;
+        cleaning = false;
+        syncSelection();
       }
     });
 
@@ -326,7 +362,7 @@ export async function renderCleaner(container, state) {
             modal.pushLine(`=== Etapa ${i + 1}/${items.length}: ${item.shortTitle} (estimativa ${item.estimate}) ===`, 'info');
           }
           const res = await window.apexAPI.repair.run(item.id);
-          lastCode = res.code;
+          if (res.code !== 0) lastCode = res.code;
           if (res.cancelled) {
             cancelled = true;
             if (isBatch) modal.setStepState(i, 'cancelled');
@@ -389,116 +425,7 @@ export async function renderCleaner(container, state) {
   }
 
   async function renderMalwareTab() {
-    body.innerHTML = `
-      <div class="grid-2">
-        <div class="card">
-          <div class="card-title">Varredura Antivírus (Windows Defender)</div>
-          <p class="stat-sub" style="margin-bottom:12px;">
-            ${state.isOnline
-              ? 'No Modo Online você pode atualizar as definições de vírus antes da varredura.'
-              : 'No Modo Offline a varredura usa as definições já instaladas no PC.'}
-          </p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button class="btn btn-primary btn-sm sec-scan-btn" data-type="quick">Varredura Rápida</button>
-            <button class="btn btn-secondary btn-sm sec-scan-btn" data-type="full">Varredura Completa</button>
-            <button class="btn btn-secondary btn-sm" id="btn-pick-folder">Pasta Específica...</button>
-          </div>
-          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-muted);">
-            <input type="checkbox" id="chk-update-defs" ${state.isOnline ? 'checked' : 'disabled'} />
-            Atualizar assinaturas antes de escanear ${state.isOnline ? '(Online)' : '(Indisponível no Modo Offline)'}
-          </label>
-          <div id="custom-folder-label" class="stat-sub" style="margin-top:8px;"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            Auditoria Local de Persistência & Ameaças
-            <button class="btn btn-secondary btn-sm" id="btn-run-audit">Executar Auditoria</button>
-          </div>
-          <div id="audit-results" class="stat-sub">Analisando arquivo HOSTS, entradas suspeitas de inicialização e histórico do Defender...</div>
-        </div>
-      </div>
-    `;
-
-    const auditEl = document.getElementById('audit-results');
-    const customLabel = document.getElementById('custom-folder-label');
-
-    async function runScan(scanType) {
-      if (hasActiveBackgroundTask()) {
-        showToast('Já existe uma tarefa em andamento. Clique nela na barra superior para acompanhar.', 'info');
-        return;
-      }
-      const updateFirst = Boolean(document.getElementById('chk-update-defs')?.checked) && state.isOnline;
-      const scanBtns = body.querySelectorAll('.sec-scan-btn, #btn-pick-folder');
-      scanBtns.forEach((b) => (b.disabled = true));
-
-      const labels = {
-        quick: { title: 'Varredura Rápida (Windows Defender)', est: '~1–3 min' },
-        full: { title: 'Varredura Completa (Windows Defender)', est: '~15–45 min' },
-        custom: { title: `Varredura em Pasta (${customFolder})`, est: '~10 seg–5 min' },
-      };
-
-      const meta = labels[scanType] || { title: 'Varredura Antivírus', est: '' };
-
-      const modal = openExecutionModal({
-        title: meta.title,
-        description: updateFirst
-          ? 'Atualizando assinaturas e verificando ameaças no sistema.'
-          : 'Verificando ameaças e arquivos maliciosos no sistema.',
-        estimate: meta.est,
-        onCancel: () => window.apexAPI.security.cancel(),
-      });
-
-      const unsub = window.apexAPI.security.onLog((payload) => {
-        modal.pushLine(payload.line, payload.type || 'stdout');
-      });
-
-      try {
-        const res = await window.apexAPI.security.scan({ scanType, customPath: customFolder, updateFirst });
-        modal.finish({ code: res.code, cancelled: res.cancelled });
-      } catch (err) {
-        modal.finish({ code: 1, error: err.message });
-      } finally {
-        unsub();
-        scanBtns.forEach((b) => (b.disabled = false));
-      }
-    }
-
-    body.querySelectorAll('.sec-scan-btn').forEach((btn) => {
-      btn.addEventListener('click', () => runScan(btn.dataset.type));
-    });
-
-    document.getElementById('btn-pick-folder').addEventListener('click', async () => {
-      const folder = await window.apexAPI.security.pickFolder();
-      if (!folder) return;
-      customFolder = folder;
-      customLabel.textContent = `Pasta selecionada: ${folder}`;
-      await runScan('custom');
-    });
-
-    async function runAudit() {
-      auditEl.innerHTML = `<div style="display:flex;align-items:center;gap:8px;"><div class="spinner-sm"></div><span>Auditando pontos de persistência...</span></div>`;
-      try {
-        const a = await window.apexAPI.security.audit();
-        const hostsCount = a.hostsCustomEntries?.length || 0;
-        const suspCount = a.suspiciousStartup?.length || 0;
-        const threatCount = a.recentThreatDetections?.length || 0;
-        auditEl.innerHTML = `
-          <div class="kv-list">
-            <div class="kv-item"><span class="kv-label">Proteção em Tempo Real</span><span class="kv-val">${a.defenderStatus?.realtimeEnabled ? 'Ativa' : 'Inativa / N/D'}</span></div>
-            <div class="kv-item"><span class="kv-label">Versão de Assinaturas</span><span class="kv-val">${escapeHtml(a.defenderStatus?.antivirusSignatureVersion || '-')}</span></div>
-            <div class="kv-item"><span class="kv-label">Entradas customizadas no HOSTS</span><span class="kv-val">${hostsCount === 0 ? 'Limpo (0)' : `${hostsCount} entradas`}</span></div>
-            <div class="kv-item"><span class="kv-label">Scripts/Temp na Inicialização</span><span class="kv-val">${suspCount === 0 ? 'Nenhum suspeito (0)' : `${suspCount} suspeito(s)!`}</span></div>
-            <div class="kv-item"><span class="kv-label">Detecções recentes no Defender</span><span class="kv-val">${threatCount}</span></div>
-          </div>
-        `;
-      } catch (err) {
-        auditEl.textContent = `Erro na auditoria: ${err.message}`;
-      }
-    }
-
-    document.getElementById('btn-run-audit').addEventListener('click', runAudit);
-    await runAudit();
+    await renderSecurity(body, state);
   }
 
   function renderTab() {

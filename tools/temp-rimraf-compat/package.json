@@ -1,0 +1,8 @@
+{
+  "name": "rimraf",
+  "version": "6.1.4-safehub.1",
+  "private": true,
+  "main": "index.cjs",
+  "description": "Literal-path cleanup adapter for temp 0.9.x using maintained rimraf",
+  "dependencies": { "rimraf-modern": "npm:rimraf@6.1.4" }
+}

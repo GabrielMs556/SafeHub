@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { runPsJson, runPs, streamExecutable } = require('./powershell');
+const { cleanContents } = require('./cleaningFs');
 
 const LOCAL_APP_DATA = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
 const ROAMING_APP_DATA = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
@@ -16,6 +17,7 @@ function getCleanTargetsDefinition() {
   return [
     {
       id: 'user_temp',
+      minAgeHours: 24,
       name: 'Arquivos Temporários do Usuário',
       category: 'Sistema',
       safety: 'safe',
@@ -26,6 +28,7 @@ function getCleanTargetsDefinition() {
     },
     {
       id: 'windows_temp',
+      minAgeHours: 24,
       name: 'Temporários do Windows',
       category: 'Sistema',
       safety: 'safe',
@@ -48,12 +51,12 @@ function getCleanTargetsDefinition() {
       id: 'windows_update_cache',
       name: 'Cache do Windows Update',
       category: 'Sistema',
-      safety: 'safe',
+      safety: 'moderate',
       requiresAdmin: true,
       description: 'Arquivos de instalação de atualizações antigas em SoftwareDistribution\\Download.',
       paths: [path.join(SYSTEM_ROOT, 'SoftwareDistribution', 'Download')],
       stopService: 'wuauserv',
-      defaultChecked: true,
+      defaultChecked: false,
     },
     {
       id: 'crash_dumps',
@@ -70,7 +73,7 @@ function getCleanTargetsDefinition() {
         'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportArchive',
         'C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue',
       ],
-      defaultChecked: true,
+      defaultChecked: false,
     },
     {
       id: 'explorer_thumbs',
@@ -300,45 +303,6 @@ async function scanCleanTargets() {
   return results;
 }
 
-function cleanDirectoryContents(dirPath, result) {
-  try {
-    if (!fs.existsSync(dirPath)) return;
-    const st = fs.statSync(dirPath);
-    if (!st.isDirectory()) {
-      try {
-        const size = st.size;
-        fs.unlinkSync(dirPath);
-        result.freedBytes += size;
-        result.deletedFiles += 1;
-      } catch {
-        result.skippedFiles += 1;
-      }
-      return;
-    }
-
-    const entries = fs.readdirSync(dirPath, { withFileTypes: true });
-    for (const entry of entries) {
-      const fullPath = path.join(dirPath, entry.name);
-      try {
-        if (entry.isSymbolicLink()) continue;
-        if (entry.isDirectory()) {
-          cleanDirectoryContents(fullPath, result);
-          try {
-            fs.rmdirSync(fullPath);
-          } catch {}
-        } else if (entry.isFile()) {
-          const fst = fs.statSync(fullPath);
-          fs.unlinkSync(fullPath);
-          result.freedBytes += fst.size;
-          result.deletedFiles += 1;
-        }
-      } catch {
-        result.skippedFiles += 1;
-      }
-    }
-  } catch {}
-}
-
 async function runCleanTargets(targetIds = [], onProgress = () => {}) {
   const defs = getCleanTargetsDefinition();
   const selected = defs.filter((d) => targetIds.includes(d.id));
@@ -347,6 +311,7 @@ async function runCleanTargets(targetIds = [], onProgress = () => {}) {
     totalDeletedFiles: 0,
     totalSkippedFiles: 0,
     details: [],
+    errors: [],
   };
 
   for (let i = 0; i < selected.length; i++) {
@@ -370,21 +335,34 @@ async function runCleanTargets(targetIds = [], onProgress = () => {}) {
     let serviceStopped = false;
     if (def.stopService) {
       try {
-        const res = await runPs(`Stop-Service -Name '${def.stopService}' -Force -ErrorAction Stop`, { timeoutMs: 15000 });
-        if (res.code === 0) serviceStopped = true;
-      } catch {}
+        const state = await runPsJson(`
+          $ErrorActionPreference = 'Stop'
+          if (Get-Process -Name TiWorker,TrustedInstaller,MoUsoCoreWorker -ErrorAction SilentlyContinue) { throw 'Windows servicing is active. Try again after updates finish.' }
+          $svc = Get-Service -Name '${def.stopService}' -ErrorAction Stop
+          $running = $svc.Status -eq 'Running'
+          if ($running) { Stop-Service -Name '${def.stopService}' -ErrorAction Stop }
+          [PSCustomObject]@{ wasRunning = $running } | ConvertTo-Json -Compress
+        `, { timeoutMs: 15000 });
+        serviceStopped = state?.wasRunning === true;
+      } catch (error) {
+        summary.errors.push(def.name + ': ' + error.message);
+        summary.details.push({ id: def.id, name: def.name, freedBytes: 0, deletedFiles: 0, skippedFiles: 0, skipped: true });
+        continue;
+      }
     }
 
     const resObj = { freedBytes: 0, deletedFiles: 0, skippedFiles: 0 };
     const paths = resolveTargetPaths(def);
     for (const p of paths) {
-      cleanDirectoryContents(p, resObj);
+      try { cleanContents(p, resObj, { minAgeHours: def.minAgeHours || 0 }); }
+      catch (error) { summary.errors.push(def.name + ': ' + error.message); }
     }
 
     if (serviceStopped && def.stopService) {
       try {
-        await runPs(`Start-Service -Name '${def.stopService}' -ErrorAction SilentlyContinue`, { timeoutMs: 15000 });
-      } catch {}
+        const restored = await runPs(`Start-Service -Name '${def.stopService}' -ErrorAction Stop`, { timeoutMs: 15000 });
+        if (restored.code !== 0) summary.errors.push(def.name + ': nao foi possivel reiniciar o servico.');
+      } catch (error) { summary.errors.push(def.name + ': ' + error.message); }
     }
 
     summary.totalFreedBytes += resObj.freedBytes;
@@ -414,6 +392,8 @@ async function runRepairTool(toolId, onLine = () => {}, onSpawn = null) {
       return streamExecutable('dism.exe', ['/Online', '/Cleanup-Image', '/ScanHealth'], onLine, opts);
     case 'dism_restore':
       return streamExecutable('dism.exe', ['/Online', '/Cleanup-Image', '/RestoreHealth'], onLine, opts);
+    case 'sfc_verify':
+      return streamExecutable('sfc.exe', ['/verifyonly'], onLine, opts);
     case 'sfc_scan':
       return streamExecutable('sfc.exe', ['/scannow'], onLine, opts);
     case 'chkdsk_read':
@@ -425,137 +405,12 @@ async function runRepairTool(toolId, onLine = () => {}, onSpawn = null) {
   }
 }
 
-/**
- * Finds Windows Defender's MpCmdRun.exe (prefers latest Platform version).
- */
-function findDefenderCli() {
-  const platformRoot = 'C:\\ProgramData\\Microsoft\\Windows Defender\\Platform';
-  if (fs.existsSync(platformRoot)) {
-    try {
-      const dirs = fs.readdirSync(platformRoot, { withFileTypes: true })
-        .filter((d) => d.isDirectory())
-        .map((d) => d.name)
-        .sort()
-        .reverse();
-      for (const dir of dirs) {
-        const candidate = path.join(platformRoot, dir, 'MpCmdRun.exe');
-        if (fs.existsSync(candidate)) return candidate;
-      }
-    } catch {}
-  }
-  const fallback = 'C:\\Program Files\\Windows Defender\\MpCmdRun.exe';
-  return fs.existsSync(fallback) ? fallback : null;
+// Compatibility for scheduled routines: use the same validated Defender flow.
+async function runMalwareScan(options, onLine, onSpawn) {
+  return require('./securityService').scan(options, onLine, onSpawn);
 }
-
-async function runMalwareScan({ scanType = 'quick', customPath = '', updateFirst = false }, onLine = () => {}, onSpawn = null) {
-  const cli = findDefenderCli();
-  if (!cli) {
-    throw new Error('Windows Defender (MpCmdRun.exe) não encontrado neste computador.');
-  }
-
-  if (updateFirst) {
-    onLine('Atualizando definições de vírus do Windows Defender...', 'info');
-    const upd = await streamExecutable(cli, ['-SignatureUpdate'], onLine, { onSpawn });
-    if (upd.cancelled) return upd;
-  }
-
-  let args = ['-Scan', '-ScanType', '1'];
-  if (scanType === 'full') {
-    args = ['-Scan', '-ScanType', '2'];
-  } else if (scanType === 'custom' && customPath) {
-    args = ['-Scan', '-ScanType', '3', '-File', customPath];
-  }
-
-  onLine(`Executando varredura (${scanType}) via Windows Defender...`, 'info');
-  return streamExecutable(cli, args, onLine, { onSpawn });
-}
-
-/**
- * Offline/Online local heuristic audit for persistence & suspicious items:
- * - HOSTS file non-default entries
- * - Startup Run keys pointing to Temp / AppData scripts
- * - Non-Microsoft scheduled tasks running scripts/temp binaries
- * - Windows Defender threat detection history
- */
 async function runLocalSecurityAudit() {
-  const script = `
-    $ErrorActionPreference = 'SilentlyContinue'
-
-    # 1. HOSTS file
-    $hostsPath = "$env:SystemRoot\\System32\\drivers\\etc\\hosts"
-    $hostsEntries = @()
-    if (Test-Path $hostsPath) {
-      $hostsEntries = @(Get-Content $hostsPath | Where-Object {
-        $t = $_.Trim()
-        $t -ne '' -and -not $t.StartsWith('#') -and $t -notmatch '^(127\\.0\\.0\\.1|::1)\\s+localhost$'
-      })
-    }
-
-    # 2. Startup Run keys
-    $runKeys = @(
-      'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
-      'HKLM:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
-      'HKLM:\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run'
-    )
-    $suspiciousStartup = @()
-    foreach ($rk in $runKeys) {
-      if (Test-Path $rk) {
-        $props = Get-ItemProperty $rk
-        foreach ($p in $props.PSObject.Properties) {
-          if ($p.Name -in @('PSPath','PSParentPath','PSChildName','PSDrive','PSProvider')) { continue }
-          $val = "$($p.Value)"
-          $flagReason = $null
-          if ($val -match '\\\\Temp\\\\|\\\\AppData\\\\Local\\\\Temp') { $flagReason = 'Executa a partir de pasta Temp' }
-          elseif ($val -match '\\.(vbs|js|jse|wsf|wsh|ps1|bat|cmd)\\b' -and $val -notmatch 'Program Files') { $flagReason = 'Script na inicialização' }
-          if ($flagReason) {
-            $suspiciousStartup += [PSCustomObject]@{
-              location = $rk
-              name = $p.Name
-              command = $val
-              reason = $flagReason
-            }
-          }
-        }
-      }
-    }
-
-    # 3. Defender threat history & status
-    $mpStatus = $null
-    $threats = @()
-    try {
-      $s = Get-MpComputerStatus -ErrorAction Stop
-      $mpStatus = [PSCustomObject]@{
-        realtimeEnabled = [bool]$s.RealTimeProtectionEnabled
-        antivirusSignatureVersion = $s.AntivirusSignatureVersion
-        signatureLastUpdated = if ($s.AntivirusSignatureLastUpdated) { $s.AntivirusSignatureLastUpdated.ToString('o') } else { $null }
-        quickScanAgeDays = $s.QuickScanAge
-      }
-      $threats = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object {
-        [PSCustomObject]@{
-          threatId = $_.ThreatID
-          initialDetectionTime = if ($_.InitialDetectionTime) { $_.InitialDetectionTime.ToString('o') } else { $null }
-          resources = @($_.Resources)
-          actionSuccess = $_.ActionSuccess
-        }
-      })
-    } catch {}
-
-    [PSCustomObject]@{
-      auditedAt = (Get-Date).ToString('o')
-      hostsCustomEntries = $hostsEntries
-      suspiciousStartup = $suspiciousStartup
-      defenderStatus = $mpStatus
-      recentThreatDetections = $threats
-    } | ConvertTo-Json -Depth 5 -Compress
-  `;
-  return runPsJson(script, { timeoutMs: 20000 });
+  return require('./securityService').auditPersistence();
 }
 
-module.exports = {
-  scanCleanTargets,
-  runCleanTargets,
-  runRepairTool,
-  runMalwareScan,
-  runLocalSecurityAudit,
-};
-
+module.exports = { scanCleanTargets, runCleanTargets, runRepairTool, runMalwareScan, runLocalSecurityAudit };

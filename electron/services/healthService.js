@@ -1,8 +1,27 @@
 const os = require('os');
 const fs = require('fs');
 const { spawn } = require('child_process');
-const { runPsJson, runPs } = require('./powershell');
+const { runPsJson } = require('./powershell');
+const { launchTool } = require('./launchTool');
 
+const POWER_PLANS_SCRIPT = `
+  $activeOutput = powercfg /getactivescheme
+  if ($LASTEXITCODE -ne 0) { throw 'Não foi possível consultar o plano ativo.' }
+  $active = [regex]::Match("$activeOutput", '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}').Value.ToLower()
+  $lines = powercfg /list
+  if ($LASTEXITCODE -ne 0) { throw 'Não foi possível listar os planos de energia.' }
+  $plans = @($lines | ForEach-Object {
+    if ($_ -match '([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\\s+\\((.*)\\)') {
+      $id = $Matches[1].ToLower()
+      [PSCustomObject]@{ guid = $id; name = $Matches[2]; active = ($id -eq $active) }
+    }
+  })
+`;
+
+let previousCpu = null;
+let hardwareCache = null;
+let hardwareCheckedAt = 0;
+let hardwarePending = null;
 function getNodeCpuLoadEstimate() {
   const cpus = os.cpus() || [];
   let idle = 0;
@@ -12,11 +31,16 @@ function getNodeCpuLoadEstimate() {
     idle += t.idle;
     total += t.user + t.nice + t.sys + t.irq + t.idle;
   }
+  const deltaTotal = previousCpu ? total - previousCpu.total : 0;
+  const deltaIdle = previousCpu ? idle - previousCpu.idle : 0;
+  const load = previousCpu && previousCpu.cores === cpus.length && deltaTotal > 0 && deltaIdle >= 0
+    ? Math.max(0, Math.min(100, Math.round((1 - deltaIdle / deltaTotal) * 100))) : null;
+  previousCpu = { total, idle, cores: cpus.length };
   return {
     name: cpus[0]?.model?.trim() || 'Processador',
     cores: cpus.length,
     speedMhz: cpus[0]?.speed || 0,
-    avgLoadPct: total > 0 ? Math.round(((total - idle) / total) * 100) : 0,
+    avgLoadPct: load,
   };
 }
 
@@ -35,10 +59,9 @@ function detectInstalledOcTools() {
   }));
 }
 
+getNodeCpuLoadEstimate(); // Establish an interval baseline; never display lifetime averages.
+
 async function getHealthSnapshot() {
-  const nodeCpu = getNodeCpuLoadEstimate();
-  const totalMem = os.totalmem();
-  const freeMem = os.freemem();
 
   const script = `
     $ErrorActionPreference = 'SilentlyContinue'
@@ -106,6 +129,8 @@ async function getHealthSnapshot() {
       }
     }
 
+    $plans = @()
+    try { ${POWER_PLANS_SCRIPT} } catch { $plans = @() }
     # Active Power Plan
     $powerScheme = ''
     try {
@@ -152,6 +177,7 @@ async function getHealthSnapshot() {
 
     [PSCustomObject]@{
       cimAvailable = $cimOk
+      powerPlans = $plans
       cpu = [PSCustomObject]@{
         name = $cpuName
         cores = $cores
@@ -174,14 +200,25 @@ async function getHealthSnapshot() {
     } | ConvertTo-Json -Depth 5 -Compress
   `;
 
-  const ps = await runPsJson(script, { timeoutMs: 25000 }).catch(() => null);
+  if (!hardwarePending && Date.now() - hardwareCheckedAt >= (hardwareCache ? 30000 : 5000)) {
+    hardwarePending = runPsJson(script, { timeoutMs: 25000 }).catch(() => null).then(value => {
+      hardwareCache = value;
+      hardwareCheckedAt = Date.now();
+      return value;
+    }).finally(() => { hardwarePending = null; });
+  }
+  // Keep CPU/RAM responsive while a slow sensor refresh runs in the background.
+  const ps = hardwareCache || (hardwarePending ? await hardwarePending : null);
+  const nodeCpu = getNodeCpuLoadEstimate();
+  const totalMem = os.totalmem();
+  const freeMem = os.freemem();
 
   const cpuBase = ps?.cpu?.baseClockMhz || nodeCpu.speedMhz || 0;
   const cpuCur = ps?.cpu?.currentClockMhz || nodeCpu.speedMhz || 0;
   const ratio = cpuBase > 0 ? cpuCur / cpuBase : 1;
 
   let clockStatus = 'Nominal';
-  if (ratio > 1.04) clockStatus = 'Turbo / Overclock Ativo';
+  if (ratio > 1.04) clockStatus = 'Frequência acima da referência';
   else if (ratio < 0.72 && cpuCur > 0) clockStatus = 'Economia / Baixa Carga';
 
   const powerRaw = ps?.cpu?.powerScheme || '';
@@ -195,8 +232,8 @@ async function getHealthSnapshot() {
     if (m) powerMode = m[1];
   }
 
-  const ramTotal = ps?.ram?.totalBytes || totalMem;
-  const ramFree = ps?.ram?.freeBytes ?? freeMem;
+  const ramTotal = totalMem;
+  const ramFree = Math.min(ramTotal, Math.max(0, freeMem));
   const ramUsed = Math.max(0, ramTotal - ramFree);
   const ramPct = ramTotal > 0 ? Math.round((ramUsed / ramTotal) * 100) : 0;
 
@@ -209,8 +246,8 @@ async function getHealthSnapshot() {
     const configuredVals = sticks.map((s) => s.configuredSpeed || s.ratedSpeed || 0).filter((v) => v > 0);
     minConfigured = configuredVals.length ? Math.min(...configuredVals) : 0;
     if (minConfigured > 0 && maxRated > 0) {
-      if (minConfigured >= maxRated) xmpStatus = `Velocidade Máxima / XMP (${minConfigured} MT/s)`;
-      else xmpStatus = `Abaixo do nominal (${minConfigured} de ${maxRated} MT/s — checar XMP/DOCP)`;
+      if (minConfigured >= maxRated) xmpStatus = `Velocidade informada: ${minConfigured} MT/s (XMP não confirmado)`;
+      else xmpStatus = `Velocidade informada: ${minConfigured} de ${maxRated} MT/s (XMP não confirmado)`;
     }
   }
 
@@ -228,6 +265,8 @@ async function getHealthSnapshot() {
   return {
     timestamp: new Date().toISOString(),
     cimAvailable: Boolean(ps?.cimAvailable),
+    powerPlans: Array.isArray(ps?.powerPlans) ? ps.powerPlans : [],
+    hardwareTimestamp: hardwareCache ? new Date(hardwareCheckedAt).toISOString() : null,
     cpu: {
       name: ps?.cpu?.name || nodeCpu.name,
       cores: ps?.cpu?.cores || nodeCpu.cores,
@@ -235,7 +274,7 @@ async function getHealthSnapshot() {
       baseClockMhz: cpuBase,
       currentClockMhz: cpuCur,
       perfPercent: ps?.cpu?.perfPercent ?? null,
-      loadPercent: ps?.cpu?.loadPercent ?? nodeCpu.avgLoadPct,
+      loadPercent: nodeCpu.avgLoadPct,
       temperatureC: ps?.cpu?.temperatureC ?? null,
       clockStatus,
       powerMode,
@@ -293,47 +332,40 @@ async function getHardwareEventHistory() {
 }
 
 async function setPowerPlan(mode) {
-  const map = {
+  if (hardwarePending) await hardwarePending;
+  const aliases = {
     balanced: '381b4222-f694-41f0-9685-ff5bb260df2e',
     high_performance: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c',
     power_saver: 'a1841308-3541-4fab-bc81-f71556f20b4a',
+    ultimate_performance: 'e9a42b02-d5df-448d-aa00-03f14749eb61',
   };
-
-  if (mode === 'ultimate_performance') {
-    const script = `
-      $ErrorActionPreference = 'SilentlyContinue'
-      $existing = (powercfg /list | Select-String 'e9a42b02-d5df-448d-aa00-03f14749eb61')
-      if (-not $existing) {
-        powercfg -duplicatescheme e9a42b02-d5df-448d-aa00-03f14749eb61 | Out-Null
-      }
-      $match = (powercfg /list | Select-String -Pattern '([0-9a-f-]{36}).*(Desempenho M|Ultimate Performance)' | Select-Object -First 1)
-      $guid = if ($match) { $match.Matches[0].Groups[1].Value } else { 'e9a42b02-d5df-448d-aa00-03f14749eb61' }
-      powercfg /setactive $guid
-      [PSCustomObject]@{ ok = ($LASTEXITCODE -eq 0); guid = $guid } | ConvertTo-Json -Compress
-    `;
-    return runPsJson(script, { timeoutMs: 10000 });
-  }
-
-  const guid = map[mode];
-  if (!guid) throw new Error(`Plano de energia desconhecido: ${mode}`);
-  const res = await runPs(`powercfg /setactive ${guid}`, { timeoutMs: 8000 });
-  if (res.code !== 0) throw new Error(res.stderr || 'Não foi possível alterar o plano de energia.');
-  return { ok: true, guid };
+  const guid = aliases[mode] || mode;
+  if (typeof guid !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(guid)) throw new Error('Plano de energia inválido.');
+  const result = await runPsJson(`
+    $ErrorActionPreference = 'Stop'
+    ${POWER_PLANS_SCRIPT}
+    $guid = '${guid.toLowerCase()}'
+    if (-not ($plans | Where-Object { $_.guid -eq $guid })) { throw 'Este plano não está disponível neste computador.' }
+    powercfg /setactive $guid | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'O Windows não permitiu alterar o plano de energia.' }
+    $confirmed = powercfg /getactivescheme
+    if ($LASTEXITCODE -ne 0 -or "$confirmed" -notmatch $guid) { throw 'Não foi possível confirmar a alteração do plano.' }
+    [PSCustomObject]@{ ok = $true; guid = $guid } | ConvertTo-Json -Compress
+  `, { timeoutMs: 10000 });
+  if (!result?.ok || result.guid?.toLowerCase() !== guid.toLowerCase()) throw new Error('O Windows não confirmou o plano solicitado.');
+  hardwareCache = null;
+  hardwareCheckedAt = 0;
+  return result;
 }
-
 function launchMemoryDiagnostic() {
-  const child = spawn('mdsched.exe', [], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.unref();
-  return { launched: true };
+  return launchTool('mdsched.exe');
 }
 
 function launchExternalTool(exePath) {
   if (!exePath || !fs.existsSync(exePath)) {
     throw new Error('Ferramenta não encontrada neste caminho.');
   }
-  const child = spawn(exePath, [], { detached: true, stdio: 'ignore', windowsHide: false });
-  child.unref();
-  return { launched: true };
+  return launchTool(exePath);
 }
 
 module.exports = {

@@ -21,7 +21,7 @@ export async function renderScheduler(container, state) {
     <div class="page-header">
       <div>
         <h2>Manutenção Programada</h2>
-        <p>Configure rotinas automáticas ao ligar o PC, periódicas ou personalizadas nos dias que você escolher.</p>
+        <p>Configure rotinas automáticas ao ligar o PC, periódicas ou personalizadas nos dias que você escolher. As tarefas do Windows usam permissões padrão; reparos que exigem administrador devem ser executados pelo SafeHub elevado. Backups importados mantêm as rotinas desativadas até você ativá-las.</p>
       </div>
       <div class="header-actions">
         <button class="btn btn-primary" id="btn-sched-new-custom">+ Nova Rotina Personalizada</button>
@@ -231,7 +231,7 @@ export async function renderScheduler(container, state) {
                     <div style="display:flex;gap:6px;flex-shrink:0;">
                       <button type="button" class="btn btn-primary btn-sm btn-run-custom" data-id="${escapeHtml(r.id)}">Executar</button>
                       <button type="button" class="btn btn-secondary btn-sm btn-edit-custom" data-id="${escapeHtml(r.id)}" title="Editar rotina">✎</button>
-                      <button type="button" class="btn btn-ghost btn-sm btn-del-custom" data-id="${escapeHtml(r.id)}" title="Excluir rotina" style="color:#f87171;">×</button>
+                      <button type="button" class="btn btn-ghost btn-sm btn-del-custom" data-id="${escapeHtml(r.id)}" title="Excluir rotina" style="color:var(--red);">×</button>
                     </div>
                   </div>
                 `;
@@ -250,7 +250,7 @@ export async function renderScheduler(container, state) {
                   <div class="target-info">
                     <div class="target-name">
                       ${escapeHtml(l.routineName || (l.routine === 'weekly' ? 'Verificação Completa Periódica' : 'Rotina Rápida (Ao Ligar)'))}
-                      <span class="badge badge-green">${escapeHtml(l.source || 'SafeHub')}</span>
+                      <span class="badge ${l.status === 'ok' ? 'badge-green' : 'badge-amber'}">${escapeHtml(l.source || 'SafeHub')} — ${l.status === 'ok' ? 'Concluída' : 'Requer atenção'}</span>
                       ${l.freedBytes > 0 ? `<span class="badge badge-blue">${formatBytes(l.freedBytes)} liberados</span>` : ''}
                     </div>
                     <div class="target-desc">

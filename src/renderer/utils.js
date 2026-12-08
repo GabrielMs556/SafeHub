@@ -33,7 +33,7 @@ export function adminBannerHtml(isAdmin) {
   return `
     <div class="alert alert-warn">
       <div>
-        <strong>Modo Usuário Padrão:</strong> Algumas ações avançadas (SFC, DISM, Cache do Windows Update e Varredura Completa) exigem privilégios de Administrador.
+        <strong>Modo Usuário Padrão:</strong> Algumas ações avançadas (SFC, DISM, Cache do Windows Update e varreduras do Defender) exigem privilégios de Administrador.
       </div>
       <button class="btn btn-sm btn-secondary" data-action="elevate-admin">Reiniciar como Admin</button>
     </div>

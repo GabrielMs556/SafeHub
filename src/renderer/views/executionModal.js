@@ -1,6 +1,11 @@
 import { escapeHtml, showToast } from '../utils.js';
 
 let currentSession = null;
+let notificationListenerReady = false;
+
+export function notifyTaskComplete(task, result, sessionId = null) {
+  try { window.apexAPI.tasks?.notifyComplete({ task, result, sessionId })?.catch(() => {}); } catch {}
+}
 
 function formatElapsed(ms) {
   const sec = Math.max(0, Math.floor(ms / 1000));
@@ -18,6 +23,11 @@ function summarizeOutput(lines, code, cancelled) {
     };
   }
   const joined = lines.join('\n').toLowerCase();
+  if (code === 3010 || code === 1641) return { tone: 'amber', title: 'Instalação concluída; reinicialização necessária', detail: 'O instalador informou que é necessário reiniciar o Windows. Salve seu trabalho antes de reiniciar.' };
+  if (code !== 0) return { tone: 'red', title: `Execução não concluída normalmente (código ${code})`, detail: 'Uma etapa retornou falha ou exige atenção. Confira os registros; resultados anteriores não confirmam sucesso de toda a fila.' };
+  if (/non-repairable|não reparável|cannot repair|unable to fix|não conseguiu reparar|não pôde reparar/.test(joined)) {
+    return { tone: 'amber', title: 'Problemas não reparados reportados', detail: 'A ferramenta reportou limitações no reparo. Confira os registros e mantenha backup dos seus arquivos antes de novas alterações.' };
+  }
 
   if (joined.includes('740') || joined.includes('elevação') || joined.includes('privilégios de administrador')) {
     return {
@@ -57,8 +67,8 @@ function summarizeOutput(lines, code, cancelled) {
   if (code === 0) {
     return {
       tone: 'green',
-      title: 'Concluído com sucesso',
-      detail: 'Todas as etapas selecionadas finalizaram sem erros reportados.',
+      title: 'Tarefa concluída sem erros informados',
+      detail: 'A ferramenta terminou sem informar falha. Isso confirma o término da execução; o efeito da tarefa depende da operação escolhida. Confira os detalhes no registro abaixo.',
     };
   }
   return {
@@ -78,7 +88,13 @@ export function restoreActiveModal() {
   }
 }
 
-export function openExecutionModal({ title, description, estimate = '', steps = null, onCancel }) {
+export function openExecutionModal({ title, description, estimate = '', steps = null, itemProgress = false, onCancel }) {
+  if (!notificationListenerReady && window.apexAPI.tasks?.onNotificationOpen) {
+    window.apexAPI.tasks.onNotificationOpen(({ sessionId }) => {
+      if (currentSession?.id === sessionId) currentSession.show();
+    });
+    notificationListenerReady = true;
+  }
   let root = document.getElementById('execution-modal-root');
   if (!root) {
     root = document.createElement('div');
@@ -95,7 +111,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
 
   root.innerHTML = `
     <div id="exec-modal-backdrop" class="modal-backdrop">
-      <div class="modal-window">
+      <div class="modal-window ${itemProgress ? 'modal-item-progress-window' : ''}">
         <div class="modal-header">
           <div>
             <h3>${escapeHtml(title)}</h3>
@@ -111,7 +127,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
 
         ${stepItems ? `<div id="modal-steps-wrap" class="modal-steps-wrap"></div>` : ''}
 
-        <div class="modal-progress-block">
+        <div class="modal-progress-block ${itemProgress && stepItems ? 'hidden' : ''}">
           <div class="modal-progress-top">
             <span id="modal-progress-text">Iniciando processo...</span>
             <span id="modal-progress-pct"></span>
@@ -134,6 +150,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
             <button id="modal-btn-bg" class="btn btn-secondary btn-sm" type="button" title="Minimiza esta janela e continua executando enquanto você usa outras abas">Executar em Segundo Plano</button>
             <button id="modal-btn-cancel" class="btn btn-danger btn-sm" type="button">Cancelar</button>
             <button id="modal-btn-close" class="btn btn-primary btn-sm" type="button" disabled>Fechar</button>
+            <button id="modal-btn-results" class="btn btn-primary btn-sm hidden" type="button">Ver resultados por arquivo</button>
           </div>
         </div>
       </div>
@@ -153,6 +170,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
   const btnCancel = document.getElementById('modal-btn-cancel');
   const btnClose = document.getElementById('modal-btn-close');
   const btnCopy = document.getElementById('modal-btn-copy');
+  const btnResults = document.getElementById('modal-btn-results');
 
   const startTime = Date.now();
   const capturedLines = [];
@@ -161,6 +179,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
   const formatPct = (val) => `${val.toFixed(1).replace('.', ',')}%`;
 
   const session = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
     finished: false,
     show() {
       minimized = false;
@@ -168,6 +187,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
       if (session.finished && bgPill) {
         bgPill.classList.add('hidden');
       }
+      if (session.finished) showResults();
     },
     hideToBackground() {
       minimized = true;
@@ -176,9 +196,32 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
     },
   };
   currentSession = session;
+  function showResults() {
+    if (typeof session.resultView !== 'function') return;
+    backdrop.classList.add('hidden');
+    try { session.resultView({ close: closeModal, showLog: () => backdrop.classList.remove('hidden') }); }
+    catch {
+      backdrop.classList.remove('hidden');
+      showToast('Não foi possível abrir o relatório. Confira o resumo e o registro da execução.', 'error');
+    }
+  }
+  btnResults.addEventListener('click', showResults);
 
   function renderSteps() {
     if (!stepsWrap || !stepItems) return;
+    if (itemProgress) {
+      const labels = { pending: 'Aguardando', done: '✓ Verificado — nenhuma ameaça detectada', warn: 'Finalizado com avisos', danger: 'Possível ameaça encontrada', cancelled: 'Análise cancelada', skipped: 'Não analisado' };
+      const phases = { starting: 'Preparando análise...', updating: 'Atualizando definições antes da análise...', scanning: 'Analisando arquivo...', 'scanning-large': 'Analisando com limites ampliados...' };
+      const completed = stepItems.filter(step => ['done', 'warn', 'danger'].includes(step.status)).length;
+      stepsWrap.innerHTML = `<p class="stat-sub">${completed} de ${stepItems.length} arquivo(s) finalizado(s). Os arquivos são analisados um por vez.</p>${stepItems.map((step, index) => `
+        <div class="modal-file-item ${step.status}" ${step.status === 'running' ? 'data-active-file' : ''}>
+          <div class="modal-file-heading"><strong>${index + 1}. ${escapeHtml(step.title)}</strong>${step.status !== 'running' ? `<span class="badge badge-${step.status === 'done' ? 'green' : step.status === 'danger' ? 'red' : ['warn', 'cancelled'].includes(step.status) ? 'amber' : 'gray'}">${escapeHtml(step.message || labels[step.status] || labels.pending)}</span>` : ''}</div>
+          ${step.file ? `<p class="stat-sub modal-file-path">${escapeHtml(step.file)}</p>` : ''}
+          ${step.status === 'running' ? `<div class="modal-file-progress"><p role="status">${escapeHtml(phases[step.phase] || phases.scanning)}</p><div class="progress-bar" role="progressbar" aria-label="Análise em andamento: ${escapeHtml(step.title)}"><div class="progress-fill indeterminate" style="width:35%"></div></div></div>` : ''}
+        </div>`).join('')}`;
+      stepsWrap.querySelector('[data-active-file]')?.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
     stepsWrap.innerHTML = stepItems.map((s, idx) => {
       const iconMap = {
         pending: '○',
@@ -212,7 +255,7 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
     if (session.finished) {
       bgPill.className = 'status-pill bg-task done';
       bgPill.querySelector('.spinner-xs')?.classList.add('hidden');
-      bgPillText.textContent = `${title}: Concluído (ver resultado)`;
+      bgPillText.textContent = `${title}: ${session.resultTitle || 'Finalizado'} (ver resultado)`;
     } else {
       bgPill.className = 'status-pill bg-task';
       bgPill.querySelector('.spinner-xs')?.classList.remove('hidden');
@@ -257,7 +300,11 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
     if (session.finished || typeof onCancel !== 'function') return;
     btnCancel.disabled = true;
     btnCancel.textContent = 'Cancelando...';
-    await onCancel();
+    try { await onCancel(); }
+    catch (error) {
+      showToast(`Não foi possível solicitar o cancelamento: ${error.message}`, 'error');
+      if (!session.finished) { btnCancel.disabled = false; btnCancel.textContent = 'Cancelar'; }
+    }
   });
 
   function setStepState(index, status, labelOverride = null) {
@@ -271,6 +318,17 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
       progFill.style.width = `${Math.max(4, basePct)}%`;
       progPct.textContent = formatPct(basePct);
     }
+    if (minimized) updateBgPill();
+  }
+
+  function updateItem(item) {
+    if (session.finished || !stepItems || !Number.isInteger(item?.index) || !stepItems[item.index]) return;
+    const step = stepItems[item.index];
+    if (step.file && step.file !== item.file) return;
+    if (!['running', 'done', 'warn', 'danger', 'cancelled', 'skipped'].includes(item.status)) return;
+    if (['done', 'warn', 'danger', 'cancelled', 'skipped'].includes(step.status)) return;
+    Object.assign(step, { status: item.status, phase: item.phase, message: item.message });
+    renderSteps();
     if (minimized) updateBgPill();
   }
 
@@ -311,9 +369,17 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
     logBox.scrollTop = logBox.scrollHeight;
   }
 
-  function finish({ code = 0, cancelled = false, error = null } = {}) {
+  function finish({ code = 0, cancelled = false, error = null, resultSummary = null, resultView = null } = {}) {
     if (session.finished) return;
     session.finished = true;
+    if (itemProgress && stepItems) {
+      for (const step of stepItems) {
+        if (step.status === 'pending') step.status = 'skipped';
+        else if (step.status === 'running') step.status = cancelled ? 'cancelled' : 'warn';
+      }
+      renderSteps();
+    }
+    session.resultView = resultView;
     clearInterval(timerId);
     timerEl.textContent = formatElapsed(Date.now() - startTime);
 
@@ -326,29 +392,36 @@ export function openExecutionModal({ title, description, estimate = '', steps = 
 
     const summary = error
       ? { tone: 'red', title: 'Falha na execução', detail: error }
-      : summarizeOutput(capturedLines, code, cancelled);
+      : resultSummary || summarizeOutput(capturedLines, code, cancelled);
+    session.resultTitle = summary.title;
 
     statusBadge.className = `badge badge-${summary.tone}`;
     statusBadge.textContent = summary.title;
     progText.textContent = summary.title;
-    progPct.textContent = cancelled ? '' : '100,0%';
+    progPct.textContent = cancelled || summary.tone !== 'green' ? 'Finalizado' : '100,0%';
 
     summaryBox.className = `modal-summary ${summary.tone}`;
     summaryBox.innerHTML = `
       <div class="modal-summary-title">${escapeHtml(summary.title)}</div>
+      <div class="stat-sub">O que esse resultado significa</div>
       <div class="modal-summary-desc">${escapeHtml(summary.detail)}</div>
+      <div class="stat-sub" style="margin-top:12px;">Próximo passo</div>
+      <div class="modal-summary-desc">${escapeHtml(summary.nextStep || (cancelled ? 'Execute novamente se precisar concluir a tarefa. Os resultados desta execução são parciais.' : summary.tone === 'red' ? 'Revise os detalhes abaixo antes de tentar novamente ou tomar alguma ação.' : summary.tone === 'amber' ? 'Confira os avisos abaixo: a tarefa terminou com pontos que precisam de atenção.' : 'Você pode fechar esta janela. O registro abaixo fica disponível para conferir os detalhes.'))}</div>
     `;
     summaryBox.classList.remove('hidden');
 
     btnBg.classList.add('hidden');
     btnCancel.classList.add('hidden');
     btnClose.disabled = false;
+    if (typeof resultView === 'function') btnResults.classList.remove('hidden');
+    notifyTaskComplete(title, summary.title, session.id);
 
     if (minimized) {
       updateBgPill();
       showToast(`${title}: ${summary.title}! Clique no aviso no topo para ver detalhes.`, summary.tone === 'green' ? 'success' : 'info');
     }
+    else showResults();
   }
 
-  return { pushLine, setStepState, finish };
+  return { pushLine, setStepState, updateItem, finish };
 }

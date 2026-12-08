@@ -56,7 +56,13 @@ class HistoryStore {
       if (target) {
         const raw = fs.readFileSync(target, 'utf8');
         const parsed = JSON.parse(raw);
-        return { ...this._defaultData(), ...parsed };
+        const defaults = this._defaultData();
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return defaults;
+        const data = { ...defaults, ...parsed };
+        for (const key of ['cleaningLogs', 'repairLogs', 'securityLogs', 'hardwareSnapshots', 'healthSnapshots', 'scheduleLogs']) {
+          data[key] = Array.isArray(parsed[key]) ? parsed[key].filter(item => item && typeof item === 'object').slice(0, 60) : [];
+        }
+        return data;
       }
     } catch {}
     return this._defaultData();
@@ -65,9 +71,12 @@ class HistoryStore {
   _save() {
     try {
       fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-      fs.writeFileSync(this.filePath, JSON.stringify(this.data, null, 2), 'utf8');
+      const temporary = this.filePath + '.tmp';
+      fs.writeFileSync(temporary, JSON.stringify(this.data, null, 2), 'utf8');
+      fs.renameSync(temporary, this.filePath);
     } catch (err) {
       console.error('Failed to save history:', err);
+      throw new Error('Não foi possível salvar os dados do SafeHub. Confira espaço e permissão na pasta de dados.');
     }
   }
 
@@ -162,6 +171,12 @@ class HistoryStore {
   }
 
   saveScheduleConfig(cfg) {
+    const custom = Array.isArray(cfg?.customRoutines) ? cfg.customRoutines : [];
+    const ids = new Set();
+    for (const routine of custom) {
+      if (!routine || typeof routine.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(routine.id) || ids.has(routine.id)) throw new Error('Identificador de rotina inválido ou duplicado.');
+      ids.add(routine.id);
+    }
     const def = this._defaultData().scheduleConfig;
     this.data.scheduleConfig = {
       runOnAppOpen: cfg?.runOnAppOpen !== undefined ? Boolean(cfg.runOnAppOpen) : def.runOnAppOpen,
@@ -183,14 +198,18 @@ class HistoryStore {
   }
 
   importBackupPayload(payload) {
-    if (!payload || typeof payload !== 'object') {
+    if (!payload || typeof payload !== 'object' || payload.app !== 'SafeHub') {
       throw new Error('Arquivo de backup inválido.');
     }
     if (payload.installerConfig) {
       this.saveInstallerConfig(payload.installerConfig);
     }
     if (payload.scheduleConfig) {
-      this.saveScheduleConfig(payload.scheduleConfig);
+      const cfg = payload.scheduleConfig;
+      this.saveScheduleConfig({ ...cfg, runOnAppOpen: false,
+        onLogon: { ...cfg.onLogon, enabled: false }, weekly: { ...cfg.weekly, enabled: false },
+        customRoutines: (Array.isArray(cfg.customRoutines) ? cfg.customRoutines : []).map(r => ({ ...r, enabled: false })),
+      });
     }
     return {
       installerConfig: this.getInstallerConfig(),

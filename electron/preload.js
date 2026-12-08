@@ -1,6 +1,14 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('apexAPI', {
+  tasks: {
+    notifyComplete: payload => ipcRenderer.invoke('task:notify-complete', payload),
+    onNotificationOpen: callback => {
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on('task:notification-open', handler);
+      return () => ipcRenderer.removeListener('task:notification-open', handler);
+    },
+  },
   system: {
     checkConnectivity: () => ipcRenderer.invoke('system:check-connectivity'),
     isAdmin: () => ipcRenderer.invoke('system:is-admin'),
@@ -35,6 +43,31 @@ contextBridge.exposeInMainWorld('apexAPI', {
     },
   },
   security: {
+    onScanItem: callback => {
+      const handler = (_event, item) => callback(item);
+      ipcRenderer.on('security:scan-item', handler);
+      return () => ipcRenderer.removeListener('security:scan-item', handler);
+    },
+    updateNativeDropArea: bounds => ipcRenderer.invoke('security:native-drop-area', bounds),
+    onNativeDrop: callback => {
+      const handler = (_event, payload) => callback(payload);
+      ipcRenderer.on('security:native-drop', handler);
+      return () => ipcRenderer.removeListener('security:native-drop', handler);
+    },
+    droppedFilePath: file => webUtils.getPathForFile(file),
+    scanIndependentBatch: options => ipcRenderer.invoke('security:scan-independent-batch', options),
+    independentState: () => ipcRenderer.invoke('security:independent-state'),
+    importDefinitions: () => ipcRenderer.invoke('security:import-definitions'),
+    trustedFiles: () => ipcRenderer.invoke('security:trusted-files'),
+    approveFile: (item) => ipcRenderer.invoke('security:approve-file', item),
+    revokeTrust: (hash) => ipcRenderer.invoke('security:revoke-trust', hash),
+    prepareIndependent: () => ipcRenderer.invoke('security:prepare-independent'),
+    updateIndependent: () => ipcRenderer.invoke('security:update-independent'),
+    scanIndependent: (options) => ipcRenderer.invoke('security:scan-independent', options),
+    status: () => ipcRenderer.invoke('security:status'),
+    openWindowsSecurity: () => ipcRenderer.invoke('security:open-windows'),
+    pickFile: () => ipcRenderer.invoke('security:pick-file'),
+    pickFiles: () => ipcRenderer.invoke('security:pick-files'),
     pickFolder: () => ipcRenderer.invoke('security:pick-folder'),
     scan: (options) => ipcRenderer.invoke('security:scan', options),
     cancel: () => ipcRenderer.invoke('task:cancel-active'),
@@ -46,6 +79,13 @@ contextBridge.exposeInMainWorld('apexAPI', {
     },
   },
   sysTools: {
+    getCommandPresets: () => ipcRenderer.invoke('sysTools:command-presets'),
+    preparePreset: (id, selections) => ipcRenderer.invoke('sysTools:prepare-preset', id, selections),
+    runPreset: (id, selections) => ipcRenderer.invoke('sysTools:run-preset', id, selections),
+    sendCommandAction: (id, index) => ipcRenderer.invoke('sysTools:send-command-action', id, index),
+    getCommandSession: (id) => ipcRenderer.invoke('sysTools:command-session', id),
+    disconnectCommand: (id) => ipcRenderer.invoke('sysTools:disconnect-command', id),
+    runCommand: (command) => ipcRenderer.invoke('sysTools:run-command', command),
     listUsers: () => ipcRenderer.invoke('sysTools:list-users'),
     createUser: (payload) => ipcRenderer.invoke('sysTools:create-user', payload),
     toggleUser: (username, enabled) => ipcRenderer.invoke('sysTools:toggle-user', { username, enabled }),

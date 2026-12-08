@@ -103,6 +103,7 @@ function runPs(script, { timeoutMs = 60000 } = {}) {
  */
 async function runPsJson(script, options = {}) {
   const { code, stdout, stderr } = await runPs(script, options);
+  if (code !== 0) throw new Error(stderr || `O PowerShell não concluiu a operação (código ${code}).`);
   if (!stdout) {
     if (code !== 0 && stderr) {
       throw new Error(stderr);

@@ -1,0 +1,2 @@
+Arquivo inofensivo para testar apenas a recepcao de arrastar e soltar no SafeHub.
+Este teste nao executa uma varredura e nao abre nenhum arquivo recebido.

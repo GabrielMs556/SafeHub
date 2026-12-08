@@ -1,5 +1,6 @@
 const { spawn } = require('child_process');
 const { runPsJson, runPs } = require('./powershell');
+const { launchTool } = require('./launchTool');
 
 function sanitizePsLiteral(str) {
   return String(str ?? '').replace(/'/g, "''");
@@ -133,7 +134,8 @@ async function createLocalUser({
 
   try {
     const res = await runPsJson(script, { timeoutMs: 20000 });
-    return res || { ok: true, username: cleanUser, isAdmin };
+    if (!res?.ok) throw new Error('Não foi possível confirmar a criação do usuário. Atualize a lista antes de tentar novamente.');
+    return res;
   } catch (err) {
     const msg = String(err.message || err);
     if (msg.includes('5') || /acesso negado|access is denied|administrator|eleva/i.test(msg)) {
@@ -165,14 +167,12 @@ async function launchWindowsReset(mode) {
   switch (mode) {
     case 'systemreset': {
       // Opens official Windows "Reset this PC" wizard (user chooses Keep files or Remove everything)
-      const child = spawn('systemreset.exe', [], { detached: true, stdio: 'ignore', windowsHide: false });
-      child.unref();
+      await launchTool('systemreset.exe');
       return { launched: true, message: 'Assistente oficial de Restauração do Windows (systemreset) aberto.' };
     }
     case 'cleanpc': {
       // Opens Fresh Start / Clean PC wizard
-      const child = spawn('systemreset.exe', ['-cleanpc'], { detached: true, stdio: 'ignore', windowsHide: false });
-      child.unref();
+      await launchTool('systemreset.exe', ['-cleanpc']);
       return { launched: true, message: 'Assistente de Reinstalação Limpa do Windows (Fresh Start) aberto.' };
     }
     case 'recovery_settings': {
@@ -180,11 +180,11 @@ async function launchWindowsReset(mode) {
       return { launched: true, message: 'Configurações de Recuperação do Windows abertas.' };
     }
     case 'winre': {
-      const res = await runPs('shutdown.exe /r /o /f /t 5', { timeoutMs: 10000 });
+      const res = await runPs('shutdown.exe /r /o /t 0', { timeoutMs: 10000 });
       if (res.code !== 0) {
         throw new Error(res.stderr || 'Não foi possível agendar reinicialização para o WinRE (tente como Administrador).');
       }
-      return { launched: true, message: 'O PC será reiniciado em 5 segundos para o Ambiente de Recuperação (WinRE).' };
+      return { launched: true, message: 'Reinicialização para o Ambiente de Recuperação (WinRE) solicitada ao Windows. Aplicativos com trabalho não salvo podem impedir a reinicialização.' };
     }
     default:
       throw new Error(`Modo de restauração desconhecido: ${mode}`);

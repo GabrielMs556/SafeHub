@@ -25,6 +25,7 @@ function buildSparklineSvg(values, color = '#38bdf8', maxVal = 100) {
 
 export async function renderHealth(container, state) {
   let autoMonitorTimer = null;
+  let measuring = false;
 
   container.innerHTML = `
     <div class="page-header">
@@ -35,7 +36,7 @@ export async function renderHealth(container, state) {
       <div class="header-actions">
         <label class="toggle-chip">
           <input type="checkbox" id="chk-health-auto" />
-          <span>Monitorar a cada 10s</span>
+          <span>Monitorar a cada 2s</span>
         </label>
         <button class="btn btn-primary" id="btn-health-measure">Medir & Salvar Histórico</button>
       </div>
@@ -55,8 +56,8 @@ export async function renderHealth(container, state) {
   const chkAuto = document.getElementById('chk-health-auto');
 
   function stopAutoIfDetached() {
-    if (!document.body.contains(body) && autoMonitorTimer) {
-      clearInterval(autoMonitorTimer);
+    if (!document.body.contains(body)) {
+      if (autoMonitorTimer) clearInterval(autoMonitorTimer);
       autoMonitorTimer = null;
       return true;
     }
@@ -64,16 +65,17 @@ export async function renderHealth(container, state) {
   }
 
   async function refresh(saveToHistory = true) {
-    if (stopAutoIfDetached()) return;
+    if (stopAutoIfDetached() || measuring) return;
+    measuring = true;
     btnMeasure.disabled = true;
     btnMeasure.textContent = 'Medindo...';
 
     try {
-      const [snap, events, history] = await Promise.all([
+      const [snap, events] = await Promise.all([
         window.apexAPI.health.getSnapshot(saveToHistory),
         state.hardwareEvents ? Promise.resolve(state.hardwareEvents) : window.apexAPI.health.getEvents(),
-        window.apexAPI.system.getHistory(),
       ]);
+      const history = await window.apexAPI.system.getHistory();
       state.hardwareEvents = events;
       if (stopAutoIfDetached()) return;
 
@@ -85,7 +87,7 @@ export async function renderHealth(container, state) {
       const cpuBadge = /overclock|turbo/i.test(cpu.clockStatus) ? 'badge-blue' : 'badge-green';
       const xmpBadge = /abaixo/i.test(ram.xmpStatus) ? 'badge-amber' : 'badge-green';
 
-      const cpuLoads = healthHist.slice(0, 24).map((s) => Number(s.cpuLoad) || 0);
+      const cpuLoads = healthHist.slice(0, 24).filter(s => s.cpuLoad != null && Number.isFinite(Number(s.cpuLoad))).map(s => Number(s.cpuLoad));
       const ramPcts = healthHist.slice(0, 24).map((s) => Number(s.ramUsagePct) || 0);
       const clockMhzs = healthHist.slice(0, 24).map((s) => Number(s.cpuClockMhz) || 0);
 
@@ -96,12 +98,12 @@ export async function renderHealth(container, state) {
               Processador (CPU)
               <span class="badge ${cpuBadge}">${escapeHtml(cpu.clockStatus || 'Nominal')}</span>
             </div>
-            <div class="stat-value">${cpu.loadPercent ?? 0}% <span style="font-size:14px;color:var(--text-muted);font-weight:500;">uso</span></div>
+            <div class="stat-value">${cpu.loadPercent == null ? 'Aguardando leitura' : `${cpu.loadPercent}%`} <span style="font-size:14px;color:var(--text-muted);font-weight:500;">uso</span></div>
             <div class="stat-sub">${escapeHtml(cpu.name)}</div>
             <div class="progress-bar" style="margin-bottom:10px;"><div class="progress-fill" style="width:${cpu.loadPercent ?? 0}%"></div></div>
             <div class="kv-list">
-              <div class="kv-item"><span class="kv-label">Clock Atual / Base</span><span class="kv-val">${cpu.currentClockMhz || '-'} MHz / ${cpu.baseClockMhz || '-'} MHz</span></div>
-              <div class="kv-item"><span class="kv-label">Temperatura</span><span class="kv-val">${cpu.temperatureC !== null ? `${cpu.temperatureC} °C` : 'Sensor ACPI não exposto'}</span></div>
+              <div class="kv-item"><span class="kv-label">Clock estimado / Referência</span><span class="kv-val">${cpu.currentClockMhz || '-'} MHz / ${cpu.baseClockMhz || '-'} MHz</span></div>
+              <div class="kv-item"><span class="kv-label">Temperatura da zona térmica (ACPI)</span><span class="kv-val">${cpu.temperatureC != null ? `${cpu.temperatureC} °C` : 'Sensor indisponível'}</span></div>
               <div class="kv-item"><span class="kv-label">Plano de Energia</span><span class="kv-val">${escapeHtml(cpu.powerMode || '-')}</span></div>
             </div>
           </div>
@@ -123,16 +125,14 @@ export async function renderHealth(container, state) {
 
           <div class="card">
             <div class="card-title">
-              Overclock & Planos de Desempenho
-              <span class="badge badge-blue">Controle</span>
+              Planos de energia do Windows
+              <span class="badge badge-gray">${snap.powerPlans?.some(p => p.active) ? 'Plano identificado' : 'Leitura indisponível'}</span>
             </div>
-            <p class="stat-sub" style="margin-bottom:10px;">Ajuste o perfil de energia do processador ou abra utilitários de overclock/sensores instalados.</p>
+            <p class="stat-sub" style="margin-bottom:10px;">Plano ativo: <strong>${escapeHtml(snap.powerPlans?.find(p => p.active)?.name || 'Não identificado')}</strong>. Estes planos controlam energia e desempenho; não aplicam overclock. As opções variam conforme o computador e podem aumentar o consumo e o aquecimento.</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
-              <button type="button" class="btn btn-secondary btn-sm power-plan-btn" data-plan="balanced">Equilibrado</button>
-              <button type="button" class="btn btn-secondary btn-sm power-plan-btn" data-plan="high_performance">Alto Desempenho</button>
-              <button type="button" class="btn btn-primary btn-sm power-plan-btn" data-plan="ultimate_performance">Desempenho Máx.</button>
-              <button type="button" class="btn btn-ghost btn-sm power-plan-btn" data-plan="power_saver">Economia</button>
+              ${(snap.powerPlans || []).map(plan => `<button type="button" class="btn ${plan.active ? 'btn-primary' : 'btn-secondary'} btn-sm power-plan-btn" data-plan="${escapeHtml(plan.guid)}" aria-pressed="${Boolean(plan.active)}" ${plan.active ? 'disabled' : ''}>${escapeHtml(plan.name)}${plan.active ? ' — Ativo' : ''}</button>`).join('') || '<span class="stat-sub">Não foi possível consultar os planos disponíveis.</span>'}
             </div>
+            <p class="stat-sub">Ferramentas externas de sensores e overclock: a compatibilidade depende do hardware. O SafeHub apenas abre a ferramenta; não confirma overclock ativo.</p>
             <div class="kv-list">
               ${(snap.ocTools || []).filter((t) => t.installed).map((t) => `
                 <div class="kv-item">
@@ -144,6 +144,7 @@ export async function renderHealth(container, state) {
           </div>
         </div>
 
+        <p class="stat-sub">CPU e RAM: leitura de ${escapeHtml(new Date(snap.timestamp).toLocaleTimeString())}. Sensores, frequências e discos: atualização a cada 30s${snap.hardwareTimestamp ? ` (última: ${escapeHtml(new Date(snap.hardwareTimestamp).toLocaleTimeString())})` : ' — leitura indisponível'}. A zona térmica ACPI pode não representar a temperatura interna da CPU.</p>
         <div class="card" style="margin-bottom:16px;">
           <div class="card-title">
             Saúde dos Discos (SSD / NVMe / HDD — SMART)
@@ -158,7 +159,7 @@ export async function renderHealth(container, state) {
                     <div class="target-name">
                       ${escapeHtml(d.friendlyName)}
                       <span class="badge badge-blue">${escapeHtml(d.mediaType)} • ${escapeHtml(d.busType)}</span>
-                      <span class="badge ${tone}">Saúde ${d.score}% (${d.scoreLabel})</span>
+                      <span class="badge ${tone}">Avaliação estimada: ${escapeHtml(d.scoreLabel)}</span>
                     </div>
                     <div class="target-desc">
                       Status: ${escapeHtml(d.healthStatus)} • Capacidade: ${formatBytes(d.sizeBytes)}
@@ -225,12 +226,14 @@ export async function renderHealth(container, state) {
 
       body.querySelectorAll('.power-plan-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
+          body.querySelectorAll('.power-plan-btn').forEach(button => { button.disabled = true; });
           try {
             await window.apexAPI.health.setPowerPlan(btn.dataset.plan);
             showToast('Plano de energia alterado com sucesso!', 'success');
             await refresh(false);
           } catch (err) {
             showToast(err.message, 'error');
+            await refresh(false);
           }
         });
       });
@@ -253,6 +256,7 @@ export async function renderHealth(container, state) {
     } catch (err) {
       body.innerHTML = `<div class="alert alert-warn">Erro ao carregar saúde do sistema: ${escapeHtml(err.message)}</div>`;
     } finally {
+      measuring = false;
       btnMeasure.disabled = false;
       btnMeasure.textContent = 'Medir & Salvar Histórico';
     }
@@ -261,8 +265,9 @@ export async function renderHealth(container, state) {
   btnMeasure.addEventListener('click', () => refresh(true));
   chkAuto.addEventListener('change', () => {
     if (chkAuto.checked) {
-      autoMonitorTimer = setInterval(() => refresh(true), 10000);
-      showToast('Monitoramento automático a cada 10s ativado.', 'info');
+      if (autoMonitorTimer) clearInterval(autoMonitorTimer);
+      autoMonitorTimer = setInterval(() => refresh(true), 2000);
+      showToast('Monitoramento a cada 2s ativado. Se uma leitura demorar mais, a próxima aguardará sua conclusão.', 'info');
     } else if (autoMonitorTimer) {
       clearInterval(autoMonitorTimer);
       autoMonitorTimer = null;
