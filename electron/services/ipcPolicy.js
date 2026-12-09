@@ -4,7 +4,7 @@ const EXCLUSIVE_TASKS = new Set([
   'security:import-definitions', 'drivers:install-online', 'drivers:install-offline',
   'drivers:backup-all', 'apps:uninstall', 'apps:upgrade-one', 'installer:install-winget',
   'installer:install-offline', 'scheduler:run-now', 'scheduler:save-config', 'history:import-backup',
-  'sysTools:reset-pc', 'sysTools:create-restore-point', 'health:set-power-plan', 'updater:install',
+  'sysTools:reset-pc', 'sysTools:create-restore-point', 'health:set-power-plan', 'updater:install', 'system:relaunch-admin',
 ]);
 
 function createIpcPolicy({ assertSender, onRelease = () => {} }) {

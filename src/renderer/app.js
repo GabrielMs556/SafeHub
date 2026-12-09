@@ -98,7 +98,7 @@ async function elevateAdmin() {
   try {
     await window.apexAPI.system.relaunchAdmin();
   } catch (err) {
-    showToast('Elevação cancelada ou recusada no UAC.', 'error');
+    showToast(err.message || 'Elevação cancelada ou recusada no UAC.', 'error');
   }
 }
 

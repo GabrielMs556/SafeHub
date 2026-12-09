@@ -179,13 +179,11 @@ registerIpc('system:overview', async () => {
   return systemInfo.getSystemOverview();
 });
 
-registerIpc('system:relaunch-admin', async () => {
-  await systemInfo.relaunchElevated(app.getAppPath(), app.isPackaged, process.execPath);
-  setTimeout(() => {
-    app.exit(0);
-  }, 120);
-  return true;
+const relaunchAdmin = require('./services/relaunchService').createAdminRelaunch({
+  app, launch: systemInfo.relaunchElevated,
+  prepareExit: () => { guidedCommandService.disconnectAll(); nativeDropSurface.stop(); },
 });
+registerIpc('system:relaunch-admin', relaunchAdmin);
 
 registerIpc('window:is-shown', () => windowShown);
 

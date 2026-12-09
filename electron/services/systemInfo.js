@@ -339,7 +339,11 @@ async function relaunchElevated(appPath, isPackaged, execPath) {
   const script = isPackaged
     ? `Start-Process -FilePath '${escapedExec}' -WorkingDirectory '${escapedDir}' -Verb RunAs`
     : `Start-Process -FilePath '${escapedExec}' -ArgumentList '"${escapedApp}"' -WorkingDirectory '${escapedDir}' -Verb RunAs`;
-  const res = await runPs(script, { timeoutMs: 30000 });
+  const res = await runPs(`
+    $ErrorActionPreference = 'Stop'
+    try { ${script} -ErrorAction Stop | Out-Null }
+    catch { Write-Error $_; exit 1 }
+  `, { timeoutMs: 0 });
   if (res.code !== 0) {
     throw new Error(res.stderr || 'Elevação cancelada ou recusada no UAC.');
   }
