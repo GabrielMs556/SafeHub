@@ -228,7 +228,7 @@ if (introOverlay) {
       introFrame.addEventListener('load', () => {
         requestAnimationFrame(() => requestAnimationFrame(beginIntroSequence));
       }, { once: true });
-      introFrame.src = '../artes/SafeHub-Intro-Cinema.html';
+      introFrame.src = '../artes/Intro-SafeHub.html';
       setTimeout(beginIntroSequence, 3500);
     } else {
       beginIntroSequence();
